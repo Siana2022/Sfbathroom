@@ -7,6 +7,7 @@ import DescargarExcel from '@/components/DescargarExcel';
 import Filtros from '@/components/Filtros';
 import Aviso from '@/components/Aviso';
 import { ANIO_ACTUAL } from '@/lib/ejercicio';
+import { getRol, puedeVerMargenes } from '@/lib/datos/role';
 
 
 const ANIO = ANIO_ACTUAL;
@@ -24,6 +25,7 @@ export default async function CalidadPage({ searchParams }: { searchParams: Sear
   const filtros = parseFiltros(searchParams);
   const opciones = await getOpcionesFiltros(empresa);
   const d = await getCalidad(empresa, ANIO, filtros);
+  const verMargenes = puedeVerMargenes(await getRol());
 
   return (
     <div>
@@ -43,7 +45,9 @@ export default async function CalidadPage({ searchParams }: { searchParams: Sear
 
       <ul className="grid-kpis">
         <Kpi etiqueta="% de devoluciones" valor={d.devolucionPct === null ? '—' : `${decimal(d.devolucionPct)} %`} nota={`importe devuelto ${eur(d.importeDevoluciones)}`} />
-        <Kpi etiqueta="Margen perdido por devoluciones" valor={eur(d.margenPerdidoDevoluciones)} nota="importe devuelto menos coste recuperado" />
+        {verMargenes ? (
+          <Kpi etiqueta="Margen perdido por devoluciones" valor={eur(d.margenPerdidoDevoluciones)} nota="importe devuelto menos coste recuperado" />
+        ) : null}
         <Kpi etiqueta="Incidencias registradas" valor={numero(d.incidencias)} nota={`${d.abiertas} abiertas`} />
         <Kpi etiqueta="Plazo medio de resolución" valor={d.plazoMedioResolucion === null ? '—' : `${Math.round(d.plazoMedioResolucion)} días`} nota="de apertura a cierre (columna fecha_cierre)" />
       </ul>

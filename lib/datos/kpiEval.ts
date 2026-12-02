@@ -303,16 +303,21 @@ async function handleDso(
   let saldo = 0;
   if (clientes) {
     for (const lote of trocear([...clientes])) {
-      const { data } = await supabase
-        .from('v_aging')
-        .select('pendiente')
-        .eq('empresa_id', empId)
-        .in('cliente_id', [...lote]);
-      saldo += (data ?? []).reduce((s: number, r: { pendiente: number }) => s + Number(r.pendiente ?? 0), 0);
+      const filasLote = await todasLasFilas<{ pendiente: number }>((desde) =>
+        supabase
+          .from('v_aging')
+          .select('pendiente')
+          .eq('empresa_id', empId)
+          .in('cliente_id', [...lote])
+          .range(desde, desde + TAMANO_PAGINA - 1),
+      );
+      saldo += filasLote.reduce((s, r) => s + Number(r.pendiente ?? 0), 0);
     }
   } else {
-    const { data } = await supabase.from('v_aging').select('pendiente').eq('empresa_id', empId);
-    saldo = (data ?? []).reduce((s: number, r: { pendiente: number }) => s + Number(r.pendiente ?? 0), 0);
+    const filasSaldo = await todasLasFilas<{ pendiente: number }>((desde) =>
+      supabase.from('v_aging').select('pendiente').eq('empresa_id', empId).range(desde, desde + TAMANO_PAGINA - 1),
+    );
+    saldo = filasSaldo.reduce((s, r) => s + Number(r.pendiente ?? 0), 0);
   }
 
   const haceAnio = new Date(hoy); haceAnio.setFullYear(haceAnio.getFullYear() - 1);

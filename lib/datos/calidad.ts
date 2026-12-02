@@ -123,7 +123,10 @@ export async function getCalidad(codigoEmpresa: string, anio: number, filtros?: 
     let q = supabase
       .from('incidencias')
       .select('tipo, importe, estado, cliente_id, fecha, fecha_cierre')
-      .eq('empresa_id', empresa.id);
+      .eq('empresa_id', empresa.id)
+      // El KPI dice «incidencias del ejercicio»: hay que acotar el año.
+      .gte('fecha', filtros?.desde ?? `${anio}-01-01`)
+      .lte('fecha', filtros?.hasta ?? `${anio}-12-31`);
     if (filtros?.cliente) q = q.eq('cliente_id', filtros.cliente);
     return q.range(desde, desde + TAMANO_PAGINA - 1);
   });
