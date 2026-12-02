@@ -301,3 +301,20 @@ directo: `CODCLI` → cliente, `CODREP` → comercial, `FECHA` + `NOTA`/`OBSERVA
 
 Alternativa si se quieren ver visitas: importar los `Events` de Zoho (hay muy pocos) como
 reuniones en la agenda.
+
+## 12. Migraciones recuperadas a `main` (2 dic 2026)
+
+Estaban aplicadas en producción pero solo existían en ramas sin mergear. Ya están en el repo,
+con los scripts de ingesta alineados:
+
+- **`0080_tarifas_precios.sql`** — tablas `tarifas` y `precios_especiales`.
+- **`0083_enlace_lineas_pedido.sql`** — `pedidos.id_pedido_erp` y RPC de líneas por `IDPEDV`.
+  Con ella, `vuelo-pedidos.mjs` envía `id_pedido_erp` y `vuelo-lineas-pedido.mjs` también.
+- **`0089_origen_precio.sql`** — `pedido_lineas.origen_precio`; la ingesta ya lo envía.
+
+**`0037` de la rama `feat/acceso-comercial` no se recupera**: el número ya lo ocupa
+`0037_indices_rendimiento_multiempresa` en `main`, y reaplicarla revertiría las políticas de
+`interacciones` que fija la `0095`. Queda en su rama, documentado aquí.
+
+Orden de aplicación en Supabase: `0080`, `0083`, `0089` **antes** de volver a lanzar
+`vuelo-pedidos.mjs` y `vuelo-lineas-pedido.mjs`.
