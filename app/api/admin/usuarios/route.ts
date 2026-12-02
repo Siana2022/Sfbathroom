@@ -8,7 +8,8 @@ async function soyAdmin(): Promise<boolean> {
   if (!user) return false;
   const { data } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle();
   const rol = (data as { role: string | null } | null)?.role;
-  return rol === 'admin' || rol === 'direccion';
+  // Solo admin: dirección podía autopromocionarse a admin por este API.
+  return rol === 'admin';
 }
 
 export async function POST(req: NextRequest) {
