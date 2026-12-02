@@ -1,8 +1,10 @@
 @echo off
 REM ============================================================
-REM  Ingesta A3ERP - modo DIARIO (ventana movil de 45 dias)
-REM  Carga las 3 empresas en serie y avisa por correo si falla.
-REM  Programado para las 22:00, de lunes a sabado.
+REM  Ingesta A3ERP - trabajo GRANDE DIARIO
+REM  Maestros + reconciliacion COMPLETA (todo el historico) de
+REM  las 3 empresas en serie. Deja la app cuadrada cada dia.
+REM  El incremental de cada 30 min sube lo nuevo entre medias.
+REM  Programado para las 22:00, todos los dias.
 REM ============================================================
 setlocal enableextensions enabledelayedexpansion
 cd /d "%~dp0.."
@@ -15,23 +17,23 @@ set "FALLOS="
 
 echo. >> "%LOG%"
 echo ============================================================ >> "%LOG%"
-echo [%DATE% %TIME%] INICIO ingesta DIARIA (SF, FUX, DOT) >> "%LOG%"
+echo [%DATE% %TIME%] INICIO ingesta GRANDE DIARIA (SF, FUX, DOT) >> "%LOG%"
 
 call :correr SF  maestros:sf
-call :correr SF  diario:sf
+call :correr SF  reconciliacion
 call :correr FUX maestros:fux
-call :correr FUX diario:fux
+call :correr FUX reconciliacion:fux
 call :correr DOT maestros:dot
-call :correr DOT diario:dot
+call :correr DOT reconciliacion:dot
 
 if defined FALLOS (
   echo [%DATE% %TIME%] FALLARON:!FALLOS! >> "%LOG%"
-  call node --env-file=.env src/notificar.mjs --modo diario --ok false --empresa "!FALLOS!" --detalle "Fallo la ingesta DIARIA en:!FALLOS!. Revisar logs\ingesta-diaria-%HOY%.log en el PC."
+  call node --env-file=.env src/notificar.mjs --modo grande --ok false --empresa "!FALLOS!" --detalle "Fallo la ingesta GRANDE DIARIA en:!FALLOS!. Revisar logs\ingesta-diaria-%HOY%.log en el PC."
 ) else (
-  echo [%DATE% %TIME%] OK: las 3 empresas cargadas sin errores. >> "%LOG%"
+  echo [%DATE% %TIME%] OK: las 3 empresas reconciliadas sin errores. >> "%LOG%"
 )
 
-echo [%DATE% %TIME%] FIN ingesta DIARIA. >> "%LOG%"
+echo [%DATE% %TIME%] FIN ingesta GRANDE DIARIA. >> "%LOG%"
 endlocal
 exit /b 0
 

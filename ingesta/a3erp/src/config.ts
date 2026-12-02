@@ -23,6 +23,7 @@ export const cfg = {
   serviceRoleKey: entorno('SUPABASE_SERVICE_ROLE_KEY'),
   empresaCodigo: entorno('EMPRESA_CODIGO', 'SF'),
   ventanaDias: Number(entorno('VENTANA_DIAS', '45')),
+  ventanaIncremental: Number(entorno('VENTANA_INCREMENTAL', '3')),
   periodoStart: entorno('PERIODO_START', '2022-01-01'),
   loteSize: Number(entorno('LOTE_SIZE', '500')),
 };
