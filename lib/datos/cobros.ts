@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getEmpresaPorCodigo } from '@/lib/datos/facturacion';
 import type { Filtros } from '@/lib/datos/filtros';
 import { netaDeDocumento } from '@/lib/datos/neta';
+import { getUsuario } from '@/lib/datos/role';
 import { todasLasFilas, TAMANO_PAGINA } from '@/lib/datos/query';
 
 export type AgingBucket = { label: string; min: number; max: number | null; importe: number };
@@ -44,9 +45,33 @@ const DIAS_REPASO = 30;
 
 const DIA_MS = 86400000;
 
+/** Roles que llevan cobros. Los comerciales no. */
+const ROLES_COBROS = new Set(['admin', 'direccion', 'financiero', 'lectura', 'administracion']);
+
 export async function getCobros(codigoEmpresa: string, anio: number, filtros?: Filtros): Promise<CobrosData> {
   const supabase = createClient();
   const empresa = await getEmpresaPorCodigo(codigoEmpresa);
+
+  // Defensa en profundidad: aunque la ruta esté bloqueada para comerciales, esta
+  // función no debe devolver deuda a quien no lleva cobros.
+  const usuario = await getUsuario();
+  if (!usuario || !ROLES_COBROS.has(usuario.rol ?? '')) {
+    return {
+      empresa,
+      saldoTotal: 0,
+      vencido: 0,
+      vencido90: 0,
+      enCarteraFuturo: 0,
+      dso: null,
+      dsoDesvioDias: 0,
+      dsoDesvioEuros: 0,
+      riesgoVivoTotal: 0,
+      buckets: [],
+      fuenteCartera: false,
+      porCliente: [],
+    };
+  }
+
   const clienteId = filtros?.cliente;
 
   // Fuente preferente: vencimientos reales de A3ERP (cobros_cartera).
@@ -228,11 +253,14 @@ export async function getCobros(codigoEmpresa: string, anio: number, filtros?: F
 
   const nombreCliente = new Map(clientes.map((c) => [c.id, c.nombre]));
   const limiteCliente = new Map(clientes.map((c) => [c.id, c.limite_credito]));
-  const claves = new Set([...saldoHoy.keys(), ...carteraPedido.keys()]);
+  // Los clientes del resumen también cuentan: antes se perdían los que solo tenían
+  // deuda antigua.
+  const claves = new Set([...saldoHoy.keys(), ...saldoPorCliente.keys(), ...carteraPedido.keys()]);
 
   const porCliente: ClienteCredito[] = [...claves]
     .map((id) => {
-      const saldo = saldoHoy.get(id) ?? 0;
+      // El saldo y el vencido tienen que salir del mismo sitio (el resumen del ERP).
+      const saldo = saldoPorCliente.get(id) ?? saldoHoy.get(id) ?? 0;
       const netaClient = neta12mCliente.get(id) ?? 0;
       const dsoCliente = netaClient > 0 ? saldo / (netaClient / 365) : null;
       const saldoRep = saldoRepaso.get(id) ?? 0;
