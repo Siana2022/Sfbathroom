@@ -52,6 +52,8 @@ export async function enviarCampana(opciones: {
   base: string;
   /** Permite reenviar una campaña ya enviada. Por defecto se bloquea. */
   reenvio?: boolean;
+  /** El cron ya la ha marcado como «enviando» al reclamarla. */
+  reclamada?: boolean;
 }): Promise<ResultadoEnvio> {
   const proveedor = proveedorActivo();
   if (proveedor === 'resend' && !process.env.RESEND_API_KEY) {
@@ -89,7 +91,7 @@ export async function enviarCampana(opciones: {
   // Sin esto, pulsar «Enviar» dos veces (o dos ejecuciones del cron solapadas)
   // reenviaba la campaña entera al segmento.
   if (!opciones.prueba && !opciones.reenvio) {
-    if (c.estado === 'enviando') {
+    if (c.estado === 'enviando' && !opciones.reclamada) {
       return { ok: false, enviados: 0, fallidos: 0, error: 'Esta campaña se está enviando ahora mismo.' };
     }
     if (c.estado === 'enviada') {

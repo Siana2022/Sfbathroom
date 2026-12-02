@@ -7,9 +7,9 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   const secreto = process.env.JOBS_CRON_SECRET;
   const autorizado =
-    !secreto ||
-    req.headers.get('authorization') === `Bearer ${secreto}` ||
-    req.nextUrl.searchParams.get('secret') === secreto;
+    Boolean(secreto) &&
+    (req.headers.get('authorization') === `Bearer ${secreto}` ||
+      req.nextUrl.searchParams.get('secret') === secreto);
   if (!autorizado) return NextResponse.json({ error: 'No autorizado.' }, { status: 401 });
 
   const admin = createServiceClient();
@@ -25,7 +25,16 @@ export async function GET(req: NextRequest) {
   const resultados: { id: string; enviados: number; fallidos: number; error?: string }[] = [];
 
   for (const c of (data ?? []) as { id: string; segmento: Record<string, unknown> }[]) {
-    const r = await enviarCampana({ campanaId: c.id, segmento: c.segmento, base });
+    // Reclamo atómico: dos ejecuciones solapadas del cron ya no envían dos veces.
+    const { data: reclamada } = await admin
+      .from('campanas_email')
+      .update({ estado: 'enviando' })
+      .eq('id', c.id)
+      .eq('estado', 'programada')
+      .select('id');
+    if (!reclamada || reclamada.length === 0) continue;
+
+    const r = await enviarCampana({ campanaId: c.id, segmento: c.segmento, base, reclamada: true });
     resultados.push({ id: c.id, enviados: r.enviados, fallidos: r.fallidos, error: r.error });
   }
 
