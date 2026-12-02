@@ -305,7 +305,11 @@ async function calcular_getFacturacion(codigoEmpresa: string, anio: number, filt
   const empresa = await getEmpresaPorCodigo(codigoEmpresa);
   const anioPrevio = anio - 1;
   const at = String(anio);
-  const conFiltros = Boolean(filtros && (filtros.cliente || filtros.comercial || filtros.familia || filtros.marca));
+  // Las fechas también son filtro: si no, se usaba la vista materializada del año
+  // completo y el KPI ignoraba el rango elegido.
+  const conFiltros = Boolean(
+    filtros && (filtros.cliente || filtros.comercial || filtros.familia || filtros.marca || filtros.desde || filtros.hasta),
+  );
 
   // Sin filtros: agrega en Postgres (RPC). Fallback al camino en Node si no está desplegada.
   if (!filtros || !hayFiltros(filtros)) {

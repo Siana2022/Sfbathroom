@@ -82,6 +82,12 @@ export async function ventasFacturasRangoRpc(
  * La ventana efectiva usa filtros.desde/hasta si vienen. Respeta la cartera del rol.
  * Devuelve null si el RPC no está desplegado o falla → el llamador usa el camino antiguo.
  */
+/** Resta un año a una fecha ISO (29 feb cae al 1 de marzo, sin más). */
+function restarAnio(iso: string): string {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  return new Date(Date.UTC((y || 1) - 1, (m || 1) - 1, d || 1)).toISOString().slice(0, 10);
+}
+
 export async function ventasFiltradoRpc(
   supabase: ReturnType<typeof createClient>,
   codigoEmpresa: string,
@@ -91,7 +97,9 @@ export async function ventasFiltradoRpc(
 ): Promise<VentasAnio | null> {
   const { data, error } = await supabase.rpc('ventas_filtrado', {
     p_codigo_empresa: codigoEmpresa,
-    p_desde: filtros.desde ?? baseDesde,
+    // La ventana tiene que cubrir también el mismo periodo del año anterior; si se
+    // pasa `desde` tal cual, el ejercicio previo llega vacío y la variación se dispara.
+    p_desde: filtros.desde ? restarAnio(filtros.desde) : baseDesde,
     p_hasta: filtros.hasta ?? baseHasta,
     p_cliente: filtros.cliente ?? null,
     p_comercial: filtros.comercial ?? null,
