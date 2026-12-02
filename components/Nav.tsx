@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
@@ -89,9 +89,16 @@ export default function Nav({ userEmail, rol }: { userEmail?: string; rol?: stri
 
       {!esComercial && <p className="nav-group">Cuadro mando comercial</p>}
       {!esComercial && bloquesVisibles.map((b) => (
-        <Link key={b.slug} href={b.slug} className={activo(b.slug)}>
-          <span className="nav-numero">{b.numero}</span> {b.titulo}
-        </Link>
+        <Fragment key={b.slug}>
+          {b.slug === '/alertas' && ['admin', 'direccion'].includes(rol ?? '') && (
+            <Link href="/reclamaciones" className={activo('/reclamaciones')}>
+              Reclamaciones
+            </Link>
+          )}
+          <Link href={b.slug} className={activo(b.slug)}>
+            <span className="nav-numero">{b.numero}</span> {b.titulo}
+          </Link>
+        </Fragment>
       ))}
       {['admin', 'direccion'].includes(rol ?? '') && (
         <Link key="/ranking" href="/ranking" className={activo('/ranking')}>
@@ -120,11 +127,6 @@ export default function Nav({ userEmail, rol }: { userEmail?: string; rol?: stri
       ))}
       {!esComercial && (
         <>
-          {['admin', 'direccion'].includes(rol ?? '') && (
-            <Link key="/reclamaciones" href="/reclamaciones" className={activo('/reclamaciones')}>
-              Reclamaciones
-            </Link>
-          )}
           {['admin', 'direccion'].includes(rol ?? '') && (
             <Link key="/interacciones/pendientes" href="/interacciones/pendientes" className={activo('/interacciones/pendientes')}>
               Interacciones pendientes
