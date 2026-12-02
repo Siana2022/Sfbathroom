@@ -1,4 +1,5 @@
 'use client';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
@@ -9,6 +10,12 @@ export default function Nav({ userEmail, rol }: { userEmail?: string; rol?: stri
   const pathname = usePathname();
   const router = useRouter();
   const supabase = createClient();
+  const [abierto, setAbierto] = useState(false);
+
+  // Cerrar el menú al navegar a otra página (solo afecta al móvil).
+  useEffect(() => {
+    setAbierto(false);
+  }, [pathname]);
 
   async function cerrarSesion() {
     await supabase.auth.signOut();
@@ -29,7 +36,18 @@ export default function Nav({ userEmail, rol }: { userEmail?: string; rol?: stri
           <b>Bathroom</b>
           <span>Cuadro mando comercial</span>
         </span>
+        <button
+          type="button"
+          className="nav-toggle"
+          aria-label={abierto ? 'Cerrar menú' : 'Abrir menú'}
+          aria-expanded={abierto}
+          onClick={() => setAbierto((v) => !v)}
+        >
+          {abierto ? '✕' : '☰'}
+        </button>
       </div>
+
+      <div className={`nav-links${abierto ? ' abierto' : ''}`} onClick={() => setAbierto(false)}>
       {/* El comercial trabaja desde la agenda: va la primera del menú. */}
       {esComercial && (
         <Link key="/agenda" href="/agenda" className={activo('/agenda')}>
@@ -125,6 +143,7 @@ export default function Nav({ userEmail, rol }: { userEmail?: string; rol?: stri
           </button>
         </div>
       )}
+      </div>
     </nav>
   );
 }
