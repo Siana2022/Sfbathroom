@@ -21,8 +21,9 @@ declare
     'insertar_tarifas', 'insertar_precios_especiales', 'limpiar_tarifas',
     'actualizar_clientes_credito', 'actualizar_entrega_pedidos',
     'enlazar_fechas_pedido', 'enlazar_fechas_pedido_por_id',
-    'aplicar_gastos_logistica', 'refresh_mv_perf',
-    'admin_listar_usuarios', 'admin_columnas_tabla'
+    'aplicar_gastos_logistica', 'refresh_mv_perf'
+    -- `admin_listar_usuarios` y `admin_columnas_tabla` se quedan con execute para
+    -- authenticated: las usa /admin y /datos, y ya filtran por rol dentro.
   ];
 begin
   for f in
