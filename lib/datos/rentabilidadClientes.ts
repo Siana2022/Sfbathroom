@@ -109,23 +109,32 @@ export async function getRentabilidadClientes(
   }
 
   const [costes, costeProv] = await Promise.all([
-    todasLasFilas<{ articulo_id: string; coste_completo_unitario: number | null }>((desde) =>
-      supabase
-        .from('v_coste_completo_por_lote')
-        .select('articulo_id, coste_completo_unitario')
-        .eq('empresa_id', empresa.id)
-        .range(desde, desde + TAMANO_PAGINA - 1),
+    todasLasFilas<{ articulo_id: string; coste_completo_unitario: number | null; cantidad: number | null }>(
+      (desde) =>
+        supabase
+          .from('v_coste_completo_por_lote')
+          .select('articulo_id, coste_completo_unitario, cantidad')
+          .eq('empresa_id', empresa.id)
+          .range(desde, desde + TAMANO_PAGINA - 1),
     ),
     getCosteTransportePorProveedor(codigoEmpresa, anio),
   ]);
 
-  const costeCompleto = new Map<string, number>();
+  // Media ponderada por cantidad comprada de todos los lotes del artículo: antes se
+  // cogía el primero que devolviera la consulta, que es un lote cualquiera.
+  const acumuladoCoste = new Map<string, { coste: number; cantidad: number }>();
   for (const c of costes) {
     const v = Number(c.coste_completo_unitario);
-    if (!Number.isNaN(v) && v > 0 && !costeCompleto.has(c.articulo_id)) {
-      costeCompleto.set(c.articulo_id, v);
-    }
+    if (Number.isNaN(v) || v <= 0) continue;
+    const q = Number(c.cantidad ?? 0) || 1;
+    const a = acumuladoCoste.get(c.articulo_id) ?? { coste: 0, cantidad: 0 };
+    a.coste += v * q;
+    a.cantidad += q;
+    acumuladoCoste.set(c.articulo_id, a);
   }
+  const costeCompleto = new Map<string, number>(
+    [...acumuladoCoste.entries()].map(([id, a]) => [id, a.cantidad > 0 ? a.coste / a.cantidad : 0]),
+  );
 
   const importePorCliente = new Map<string, number>();
   const unidadesPorCliente = new Map<string, number>();
@@ -145,8 +154,9 @@ export async function getRentabilidadClientes(
     unidadesPorCliente.set(info.cliente_id, (unidadesPorCliente.get(info.cliente_id) ?? 0) + unidades);
 
     if (l.articulo_id) {
-      const cc = costeCompleto.get(l.articulo_id);
-      const cu = cc ?? Number(l.coste_unitario ?? 0);
+      // Primero el coste real de la línea; la media del artículo solo como respaldo.
+      const costeLinea = Number(l.coste_unitario ?? 0);
+      const cu = costeLinea > 0 ? costeLinea : costeCompleto.get(l.articulo_id) ?? 0;
       if (cu > 0) {
         const cm = esNeta(info.tipo_documento) ? signo(info.tipo_documento, cu * cant) : 0;
         costeMatPorCliente.set(info.cliente_id, (costeMatPorCliente.get(info.cliente_id) ?? 0) + cm);
