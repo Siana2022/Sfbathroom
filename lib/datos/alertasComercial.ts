@@ -107,8 +107,11 @@ export async function calcularAlertasComercial(
     } else {
       netaPrev.set(f.cliente_id, (netaPrev.get(f.cliente_id) ?? 0) + importe);
     }
-    const prev = ultima.get(f.cliente_id);
-    if (!prev || f.fecha > prev) ultima.set(f.cliente_id, f.fecha);
+    // Un abono no es una compra: no debe reiniciar el reloj de «sin comprar».
+    if (f.tipo_documento !== 'abono') {
+      const prev = ultima.get(f.cliente_id);
+      if (!prev || f.fecha > prev) ultima.set(f.cliente_id, f.fecha);
+    }
   }
 
   const alertas: AlertaComercial[] = [];
@@ -190,7 +193,7 @@ export async function calcularAlertasComercial(
       alertas.push({
         tipo: 'pedido_atrasado',
         categoria: 'pedidos',
-        clave: '',
+        clave: `pedido_atrasado:${p.id}`,
         severidad: 'critico',
         titulo: `Pedido ${p.numero_erp ?? ''} con entrega pasada`,
         detalle: `${cli?.nombre ?? 'Cliente'} · prometido ${p.fecha_prometida} · ${Math.round(Number(p.importe ?? 0))} €`,
@@ -255,7 +258,7 @@ export async function calcularAlertasComercial(
         alertas.push({
           tipo: 'objetivo',
           categoria: 'objetivo',
-          clave: '',
+          clave: `objetivo:${comercialId ?? 'sin'}:${anio}`,
           severidad: 'aviso',
           titulo: 'Ritmo por debajo del objetivo',
           detalle: `${Math.round(neta)} € frente a ${Math.round(esperado)} € esperados a estas alturas`,
