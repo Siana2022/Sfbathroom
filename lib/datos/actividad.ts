@@ -355,7 +355,25 @@ function agrupar(filas: ComercialRow[]): ComercialRow[] {
   for (const f of filas) {
     const { base, seccion } = grupoComercial(f.nombre, sufijos);
     const g = mapa.get(base) ?? {
-      base: { ...f, nombre: base, secciones: [] },
+      // Los campos acumulativos arrancan a cero: si se copian de `f` y luego se
+      // suman, el primer comercial de cada grupo cuenta dos veces.
+      base: {
+        ...f,
+        nombre: base,
+        secciones: [],
+        neta: 0,
+        netaPrev: 0,
+        unidades: 0,
+        facturas: 0,
+        clientes: 0,
+        pedidos: 0,
+        presupuesto: 0,
+        nuevos: 0,
+        perdidos: 0,
+        trimNeta: 0,
+        margenAbs: 0,
+        descuentoMedio: 0,
+      },
       secciones: [],
       descuentoPonderado: 0,
     };
