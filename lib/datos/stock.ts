@@ -60,7 +60,7 @@ export async function getStock(codigoEmpresa: string, filtros?: Filtros): Promis
       .eq('empresa_id', empresa.id),
     supabase.from('articulos').select('id, coste_unitario').eq('empresa_id', empresa.id),
     supabase.from('v_consumo_diario').select('articulo_id, unidades').eq('empresa_id', empresa.id).gte('fecha', desde12m),
-    supabase.from('pedidos').select('id, estado').eq('empresa_id', empresa.id).in('estado', ['servido', 'parcial', 'captado', 'aceptado']),
+    supabase.from('pedidos').select('id, estado').eq('empresa_id', empresa.id).in('estado', ['pendiente', 'captado', 'aceptado', 'parcial', 'servido']),
     supabase.from('articulos').select('id, proveedor_id').eq('empresa_id', empresa.id),
     supabase.from('proveedores').select('id, nombre, plazo_entrega_dias'),
   ]);

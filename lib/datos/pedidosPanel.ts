@@ -67,6 +67,9 @@ async function cargarPanel(codigoEmpresa: string, anio: number): Promise<Pedidos
       'id, numero_erp, serie, fecha, fecha_entrada, fecha_prometida, importe, estado, situacion, situacion_detalle, cliente_nombre, cliente_id',
     )
     .eq('empresa_id', empresa.id)
+    // Se filtra en la consulta: sin esto, PostgREST corta en 1.000 filas y, ordenando
+    // por fecha ascendente, solo llegarían los pedidos más antiguos (todos servidos).
+    .or('estado.eq.pendiente,estado.eq.captado')
     .order('fecha_entrada', { ascending: true });
 
   if (error) throw new Error(`pedidos ${empresa.codigo}: ${error.message}`);
