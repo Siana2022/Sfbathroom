@@ -114,13 +114,15 @@ async function calcularClientes(codigoEmpresa: string, anio: number, filtros?: F
       if (filtros?.comercial) q = q.eq('comercial_id', filtros.comercial);
       return q.range(desde, desde + TAMANO_PAGINA - 1);
     }),
-    todasLasFilas<FilaCliente>((desde) =>
-      supabase
+    todasLasFilas<FilaCliente>((desde) => {
+      let q = supabase
         .from('clientes')
         .select('id, nombre, estado, fecha_primer_pedido, comercial_id')
-        .eq('empresa_id', empresa.id)
-        .range(desde, desde + TAMANO_PAGINA - 1),
-    ),
+        .eq('empresa_id', empresa.id);
+      // Con un cliente elegido, el resto de la página también se acota a él.
+      if (filtros?.cliente) q = q.eq('id', filtros.cliente);
+      return q.range(desde, desde + TAMANO_PAGINA - 1);
+    }),
     supabase.from('comerciales').select('id, nombre'),
     supabase.rpc('clientes_actividad', {
       p_codigo_empresa: codigoEmpresa,
@@ -545,4 +547,24 @@ export async function getClientesFusionados(anio: number, filtros?: Filtros): Pr
       .flatMap((p) => p.datos.tabla.map((c) => ({ ...c, empresa: p.codigo })))
       .sort((a, b) => b.neta - a.neta),
   };
+}
+
+
+/** Todos los clientes visibles (RLS) para el desplegable con búsqueda. */
+export async function getClientesParaSelector(codigosEmpresa: string[]): Promise<{ id: string; nombre: string }[]> {
+  const supabase = createClient();
+  const ids: string[] = [];
+  for (const codigo of codigosEmpresa) {
+    const empresa = await getEmpresaPorCodigo(codigo);
+    ids.push(empresa.id);
+  }
+  if (ids.length === 0) return [];
+  return todasLasFilas<{ id: string; nombre: string }>((desde) =>
+    supabase
+      .from('clientes')
+      .select('id, nombre')
+      .in('empresa_id', ids)
+      .order('nombre')
+      .range(desde, desde + TAMANO_PAGINA - 1),
+  );
 }
