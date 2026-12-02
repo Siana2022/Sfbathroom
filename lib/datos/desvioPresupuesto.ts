@@ -99,8 +99,8 @@ export async function getDesvioPresupuesto(codigoEmpresa: string, anio: number, 
   for (const l of lineas) {
     const famLinea = l.articulo_id ? familiaDeArticulo.get(l.articulo_id) : null;
     if (!famLinea) continue;
-    const signo = tipoFactura.get(l.factura_id) === 'abono' ? -1 : 1;
-    netaFamilia.set(famLinea, (netaFamilia.get(famLinea) ?? 0) + signo * Number(l.importe ?? 0));
+    // Las líneas de abono ya vienen negativas: aplicar el signo otra vez las sumaba.
+    netaFamilia.set(famLinea, (netaFamilia.get(famLinea) ?? 0) + Number(l.importe ?? 0));
   }
 
   const suma = (filas: { [k: string]: string | number }[] | null, clave: string) => {

@@ -433,10 +433,10 @@ async function handleMargen(
   let totalVenta = 0;
   let totalCoste = 0;
   for (const l of tipadas) {
-    const signo = tipoMap.get(l.factura_id) === 'abono' ? -1 : 1;
-    totalVenta += Number(l.importe ?? 0) * signo;
+    // La línea ya trae el signo del documento (abonos en negativo).
+    totalVenta += Number(l.importe ?? 0);
     const cu = articulosMap.get(l.articulo_id ?? '') ?? 0;
-    totalCoste += cu * Number(l.cantidad ?? 0) * signo;
+    totalCoste += cu * Number(l.cantidad ?? 0);
   }
   const margen = totalVenta - totalCoste;
   return pct ? (totalVenta > 0 ? (margen / totalVenta) * 100 : 0) : margen;

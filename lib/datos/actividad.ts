@@ -187,11 +187,12 @@ export async function getActividad(codigoEmpresa: string, anio: number, filtros?
     const key = comercialId ?? '';
     const c = porComercial.get(key);
     if (!c) continue;
-    const sign = tipoPorFactura.get(l.factura_id) === 'abono' ? -1 : 1;
-    c.unidades += sign * Number(l.cantidad ?? 0);
-    c.margenImporte += sign * Number(l.importe ?? 0);
+    // Las líneas de abono ya vienen con cantidad e importe negativos: no se
+    // vuelve a aplicar el signo (era una doble negación y los abonos sumaban).
+    c.unidades += Number(l.cantidad ?? 0);
+    c.margenImporte += Number(l.importe ?? 0);
     const coste = Number(l.coste_unitario ?? articuloCoste.get(l.articulo_id ?? '') ?? 0);
-    c.margenCoste += sign * Number(l.cantidad ?? 0) * coste;
+    c.margenCoste += Number(l.cantidad ?? 0) * coste;
   }
 
   for (const f of filasPrevias) {
