@@ -1,5 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { netaDeDocumento } from '@/lib/datos/neta';
+import { getPresupuesto } from '@/lib/datos/presupuesto';
+import { todasLasFilas, TAMANO_PAGINA } from '@/lib/datos/query';
 
 export type DatosInforme = {
   empresa: string;
@@ -46,11 +48,13 @@ export async function reunirInforme(supabase: SupabaseClient, empresaCodigo: str
   const netaPrevio = (previas ?? []).reduce((s: number, f: { tipo_documento: string; base_imponible: number }) => s + netaDeDocumento(f.tipo_documento, f.base_imponible), 0);
   const deltaPct = netaPrevio > 0 ? ((neta - netaPrevio) / netaPrevio) * 100 : null;
 
-  const { data: presupuesto } = await supabase.from('presupuesto').select('importe').eq('empresa_id', empId).eq('ejercicio', anio);
-  const presupuestoTotal = (presupuesto ?? []).reduce((s: number, r: { importe: number }) => s + Number(r.importe ?? 0), 0);
+  const presupuestoFilas = await getPresupuesto(supabase, empId, anio);
+  const presupuestoTotal = presupuestoFilas.reduce((s, r) => s + Number(r.importe ?? 0), 0);
   const cumplimiento = presupuestoTotal > 0 ? (neta / presupuestoTotal) * 100 : null;
 
-  const { data: aging } = await supabase.from('v_aging').select('pendiente, dias_mora').eq('empresa_id', empId);
+  const aging = await todasLasFilas<{ pendiente: number; dias_mora: number }>((desde) =>
+    supabase.from('v_aging').select('pendiente, dias_mora').eq('empresa_id', empId).range(desde, desde + TAMANO_PAGINA - 1),
+  );
   const saldo = (aging ?? []).reduce((s: number, r: { pendiente: number }) => s + Number(r.pendiente ?? 0), 0);
   const vencido = (aging ?? []).reduce((s: number, r: { pendiente: number; dias_mora: number }) => s + (r.dias_mora > 0 ? Number(r.pendiente ?? 0) : 0), 0);
   const haceAnio = new Date();
