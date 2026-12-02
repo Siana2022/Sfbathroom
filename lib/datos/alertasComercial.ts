@@ -65,12 +65,20 @@ export async function calcularAlertasComercial(
 
   const anioPrev = anio - 1;
 
-  const { data: clientesRaw } = await supabase
-    .from('clientes')
-    .select('id, nombre, limite_credito, comercial_id')
-    .eq('empresa_id', empresaId)
-    .in('comercial_id', comercialIds);
-  const clientes = (clientesRaw ?? []) as {
+  const clientesRaw = await todasLasFilas<{
+    id: string;
+    nombre: string;
+    limite_credito: number | null;
+    comercial_id: string | null;
+  }>((desde) =>
+    supabase
+      .from('clientes')
+      .select('id, nombre, limite_credito, comercial_id')
+      .eq('empresa_id', empresaId)
+      .in('comercial_id', comercialIds)
+      .range(desde, desde + TAMANO_PAGINA - 1),
+  );
+  const clientes = clientesRaw as {
     id: string;
     nombre: string;
     limite_credito: number | null;
@@ -174,12 +182,22 @@ export async function calcularAlertasComercial(
     }
   }
 
-  const { data: pedidosRaw } = await supabase
-    .from('pedidos')
-    .select('id, numero_erp, cliente_id, fecha_prometida, importe, comercial_id')
-    .eq('empresa_id', empresaId)
-    .in('comercial_id', comercialIds)
-    .eq('estado', 'pendiente');
+  const pedidosRaw = await todasLasFilas<{
+    id: string;
+    numero_erp: string | null;
+    cliente_id: string | null;
+    fecha_prometida: string | null;
+    importe: number | null;
+    comercial_id: string | null;
+  }>((desde) =>
+    supabase
+      .from('pedidos')
+      .select('id, numero_erp, cliente_id, fecha_prometida, importe, comercial_id')
+      .eq('empresa_id', empresaId)
+      .in('comercial_id', comercialIds)
+      .eq('estado', 'pendiente')
+      .range(desde, desde + TAMANO_PAGINA - 1),
+  );
   for (const p of (pedidosRaw ?? []) as {
     id: string;
     numero_erp: string | null;
