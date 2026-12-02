@@ -364,9 +364,8 @@ async function calcularClientes(codigoEmpresa: string, anio: number, filtros?: F
     .sort((a, b) => b.delta - a.delta)
     .slice(0, 12);
 
-  // Búsqueda libre por nombre: cuando hay texto se devuelven todas las coincidencias
-  // (hasta 100 por empresa), no solo el top 15 que se pinta sin filtro.
-  const busqueda = (filtros?.q ?? '').trim().toLowerCase();
+  // Con búsqueda se listan todas las coincidencias (hasta 100 por empresa); sin ella,
+  // el top 15 de siempre. `busqueda` viene del bloque de arriba.
   const tablaCompleta = [...porCliente.entries()]
     .map(([id, v]) => ({
       id,
