@@ -1,4 +1,24 @@
 import { NextResponse, type NextRequest } from 'next/server';
+
+/** Convierte 'YYYY-MM-DDTHH:mm' interpretado en Europe/Madrid a ISO en UTC. */
+function madridAIso(local: string): string {
+  const m = local.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  if (!m) return local;
+  const supuesto = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
+  const partes = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Europe/Madrid',
+    hour12: false,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).formatToParts(new Date(supuesto));
+  const valor = (tipo: string) => Number(partes.find((p) => p.type === tipo)?.value ?? 0);
+  const comoMadrid = Date.UTC(valor('year'), valor('month') - 1, valor('day'), valor('hour'), valor('minute'), valor('second'));
+  return new Date(supuesto - (comoMadrid - supuesto)).toISOString();
+}
 import { createClient } from '@/lib/supabase/server';
 import { createServiceClient, hayServiceRole } from '@/lib/supabase/serviceRole';
 
@@ -45,7 +65,9 @@ export async function POST(req: NextRequest) {
     seg.comerciales = propios;
   }
 
-  const fecha = body.fecha ? new Date(body.fecha) : null;
+  // El formulario manda 'YYYY-MM-DDTHH:mm' en hora de Madrid, pero el servidor corre
+  // en UTC: sin corregir, el envío salía una o dos horas tarde.
+  const fecha = body.fecha ? new Date(madridAIso(body.fecha)) : null;
   if (body.fecha && Number.isNaN(fecha?.getTime())) {
     return NextResponse.json({ error: 'Fecha no válida.' }, { status: 400 });
   }

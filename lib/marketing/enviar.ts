@@ -2,6 +2,7 @@ import nodemailer from 'nodemailer';
 import { createServiceClient } from '@/lib/supabase/serviceRole';
 import { renderizarEmail, type BloqueEmail } from '@/lib/marketing/bloques';
 import { enlaceBaja } from '@/lib/marketing/firma';
+import { enLotes, todasLasFilas, TAMANO_PAGINA } from '@/lib/datos/query';
 
 const RESEND_BATCH = 'https://api.resend.com/emails/batch';
 const RESEND_UNO = 'https://api.resend.com/emails';
@@ -49,6 +50,8 @@ export async function enviarCampana(opciones: {
   segmento?: Segmento;
   prueba?: string | null;
   base: string;
+  /** Permite reenviar una campaña ya enviada. Por defecto se bloquea. */
+  reenvio?: boolean;
 }): Promise<ResultadoEnvio> {
   const proveedor = proveedorActivo();
   if (proveedor === 'resend' && !process.env.RESEND_API_KEY) {
@@ -62,7 +65,7 @@ export async function enviarCampana(opciones: {
   const admin = createServiceClient();
   const { data: campana } = await admin
     .from('campanas_email')
-    .select('id, empresa_id, nombre, asunto, remitente, bloques, segmento')
+    .select('id, empresa_id, nombre, asunto, remitente, bloques, segmento, estado')
     .eq('id', opciones.campanaId)
     .maybeSingle();
 
@@ -76,10 +79,22 @@ export async function enviarCampana(opciones: {
     remitente: string;
     bloques: BloqueEmail[];
     segmento: Segmento;
+    estado: string;
   };
 
   if (!c.asunto || (c.bloques ?? []).length === 0) {
     return { ok: false, enviados: 0, fallidos: 0, error: 'La campaña necesita asunto y al menos un bloque.' };
+  }
+
+  // Sin esto, pulsar «Enviar» dos veces (o dos ejecuciones del cron solapadas)
+  // reenviaba la campaña entera al segmento.
+  if (!opciones.prueba && !opciones.reenvio) {
+    if (c.estado === 'enviando') {
+      return { ok: false, enviados: 0, fallidos: 0, error: 'Esta campaña se está enviando ahora mismo.' };
+    }
+    if (c.estado === 'enviada') {
+      return { ok: false, enviados: 0, fallidos: 0, error: 'La campaña ya se envió. Confirma el reenvío para repetirla.' };
+    }
   }
 
   const base = opciones.base.replace(/\/$/, '');
@@ -113,22 +128,29 @@ export async function enviarCampana(opciones: {
   const seg: Segmento = { ...(opciones.segmento ?? c.segmento ?? {}) };
   const elegidos = Array.isArray(seg.clientes) ? seg.clientes.filter(Boolean) : [];
 
+  // Los filtros de cartera/estado/provincia se aplican SIEMPRE, también cuando se
+  // eligen ids a mano: antes se ignoraban y se podía escribir a otra cartera.
   let consulta = admin.from('clientes').select('id, email').eq('empresa_id', c.empresa_id);
-  if (elegidos.length > 0) {
-    consulta = consulta.in('id', elegidos);
-  } else {
-    if (seg.comerciales && seg.comerciales.length > 0) consulta = consulta.in('comercial_id', seg.comerciales);
-    if (seg.estado === 'activo' || seg.estado === 'inactivo') consulta = consulta.eq('estado', seg.estado);
-    if (seg.provincia) consulta = consulta.ilike('provincia', `%${seg.provincia}%`);
-  }
+  if (elegidos.length > 0) consulta = consulta.in('id', elegidos);
+  if (seg.comerciales && seg.comerciales.length > 0) consulta = consulta.in('comercial_id', seg.comerciales);
+  if (seg.estado === 'activo' || seg.estado === 'inactivo') consulta = consulta.eq('estado', seg.estado);
+  if (seg.provincia) consulta = consulta.ilike('provincia', `%${seg.provincia}%`);
 
-  const { data: clientes } = await consulta.limit(5000);
-  const lista = (clientes ?? []) as { id: string; email: string | null }[];
+  const lista = await todasLasFilas<{ id: string; email: string | null }>((desde) =>
+    consulta.range(desde, desde + TAMANO_PAGINA - 1),
+  );
   const ids = lista.map((x) => x.id);
 
-  const { data: contactos } = ids.length
-    ? await admin.from('clientes_contactos').select('cliente_id, email').in('cliente_id', ids).not('email', 'is', null)
-    : { data: [] as { cliente_id: string; email: string | null }[] };
+  const contactos = await enLotes<{ cliente_id: string; email: string | null }>(
+    (lote, desde) =>
+      admin
+        .from('clientes_contactos')
+        .select('cliente_id, email')
+        .in('cliente_id', lote)
+        .not('email', 'is', null)
+        .range(desde, desde + TAMANO_PAGINA - 1),
+    ids,
+  );
 
   const destinatarios = new Map<string, string | null>();
   for (const cl of lista) {
@@ -138,8 +160,10 @@ export async function enviarCampana(opciones: {
     if (ct.email && ct.email.includes('@')) destinatarios.set(ct.email.trim().toLowerCase(), ct.cliente_id);
   }
 
-  const { data: bajas } = await admin.from('email_bajas').select('email');
-  for (const b of (bajas ?? []) as { email: string }[]) destinatarios.delete(b.email.trim().toLowerCase());
+  const bajas = await todasLasFilas<{ email: string }>((desde) =>
+    admin.from('email_bajas').select('email').range(desde, desde + TAMANO_PAGINA - 1),
+  );
+  for (const b of bajas) destinatarios.delete(b.email.trim().toLowerCase());
 
   const emails = [...destinatarios.keys()];
   if (emails.length === 0) {
