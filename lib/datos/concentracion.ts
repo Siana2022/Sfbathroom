@@ -29,7 +29,7 @@ export const UMBRAL_CLIENTE_DE_FAMILIA = 0.7;
 export const PLAZO_PROVEEDOR_ALTO_DIAS = 75;
 
 type Fila = { id: string; cliente_id: string | null; fecha: string; base_imponible: number; tipo_documento: string };
-type FilaLinea = { factura_id: string; articulo_id: string | null; importe: number };
+type FilaLinea = { factura_id: string; articulo_id: string | null; importe: number; base_imponible: number | null };
 type FilaArticulo = { id: string; nombre: string; familia: string | null };
 type FilaCliente = { id: string; nombre: string; pais_facturacion: string | null };
 
@@ -144,7 +144,8 @@ export async function getConcentracion(codigoEmpresa: string, anio: number, filt
   if (filas.length) {
     for (const l of lineasRaw) {
       // Signo ya incluido en la línea (abonos negativos).
-      const importe = Number(l.importe ?? 0);
+      // Base real de la línea (incluye los descuentos de cabecera); `importe` solo aplica DESC1.
+      const importe = Number(l.base_imponible ?? l.importe ?? 0);
       if (importe === 0) continue;
       if (l.articulo_id) {
         const a = articuloPorId.get(l.articulo_id);

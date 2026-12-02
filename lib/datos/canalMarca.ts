@@ -112,8 +112,13 @@ async function getSegmentos(
   const costeMedioArticulo = new Map<string, number>();
   for (const [id, v] of costeLoteSum) if (v.qty > 0) costeMedioArticulo.set(id, v.suma / v.qty);
 
-  const { data: articulosRaw } = await supabase.from('articulos').select('id, marca_id, marca_blanca_cliente_id, coste_unitario').eq('empresa_id', empresaId);
-  const articulos = (articulosRaw ?? []) as FilaArticulo[];
+  const articulos = await todasLasFilas<FilaArticulo>((desde) =>
+    supabase
+      .from('articulos')
+      .select('id, marca_id, marca_blanca_cliente_id, coste_unitario')
+      .eq('empresa_id', empresaId)
+      .range(desde, desde + TAMANO_PAGINA - 1),
+  );
   const articuloMap = new Map(articulos.map((a) => [a.id, a]));
 
   const marcaNombre = new Map<string, string>();
@@ -124,8 +129,10 @@ async function getSegmentos(
 
   const clienteNombre = new Map<string, string>();
   {
-    const { data: clis } = await supabase.from('clientes').select('id, nombre').eq('empresa_id', empresaId);
-    for (const c of clis ?? []) clienteNombre.set((c as { id: string }).id, (c as { nombre: string }).nombre);
+    const clis = await todasLasFilas<{ id: string; nombre: string }>((desde) =>
+      supabase.from('clientes').select('id, nombre').eq('empresa_id', empresaId).range(desde, desde + TAMANO_PAGINA - 1),
+    );
+    for (const c of clis) clienteNombre.set(c.id, c.nombre);
   }
 
   const facturaAnio = new Map(facturas.map((f) => [f.id, Number(f.fecha.slice(0, 4))]));
@@ -300,8 +307,10 @@ export async function getCanalMarca(codigoEmpresa: string, anio: number, filtros
 
   const clienteCanal = new Map<string, string | null>();
   {
-    const { data: clientes } = await supabase.from('clientes').select('id, canal_id').eq('empresa_id', empresa.id);
-    for (const c of (clientes ?? []) as FilaCliente[]) clienteCanal.set(c.id, c.canal_id);
+    const clientes = await todasLasFilas<FilaCliente>((desde) =>
+      supabase.from('clientes').select('id, canal_id').eq('empresa_id', empresa.id).range(desde, desde + TAMANO_PAGINA - 1),
+    );
+    for (const c of clientes) clienteCanal.set(c.id, c.canal_id);
   }
   const canalNombre = new Map<string, string>();
   {

@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { todasLasFilas, TAMANO_PAGINA } from '@/lib/datos/query';
 import { getEmpresaPorCodigo } from '@/lib/datos/facturacion';
 
 export type TesoreriaData = {
@@ -20,11 +21,15 @@ export async function getTesoreria(codigoEmpresa: string): Promise<TesoreriaData
   const supabase = createClient();
   const empresa = await getEmpresaPorCodigo(codigoEmpresa);
 
-  const { data: aging } = await supabase
-    .from('v_aging')
-    .select('factura_id, numero_erp, cliente_id, pendiente, dias_mora')
-    .eq('empresa_id', empresa.id);
-  const filas = (aging ?? []) as { factura_id: string; numero_erp: string | null; cliente_id: string | null; pendiente: number; dias_mora: number }[];
+  // Sin paginar, con 1.000 filas la proyección de cobros sale corta.
+  const filas = await todasLasFilas<{ factura_id: string; numero_erp: string | null; cliente_id: string | null; pendiente: number; dias_mora: number }>(
+    (desde) =>
+      supabase
+        .from('v_aging')
+        .select('factura_id, numero_erp, cliente_id, pendiente, dias_mora')
+        .eq('empresa_id', empresa.id)
+        .range(desde, desde + TAMANO_PAGINA - 1),
+  );
 
   const hoy = new Date();
   hoy.setHours(0, 0, 0, 0);
@@ -58,8 +63,10 @@ export async function getTesoreria(codigoEmpresa: string): Promise<TesoreriaData
   }
 
   // próximas facturas (vencimiento hoy o futuro), 10 primeras
-  const clientesDig = await supabase.from('clientes').select('id, nombre').eq('empresa_id', empresa.id);
-  const nombreCliente = new Map((clientesDig.data ?? [] as { id: string; nombre: string }[]).map((c) => [c.id, c.nombre]));
+  const clientesDig = await todasLasFilas<{ id: string; nombre: string }>((desde) =>
+    supabase.from('clientes').select('id, nombre').eq('empresa_id', empresa.id).range(desde, desde + TAMANO_PAGINA - 1),
+  );
+  const nombreCliente = new Map(clientesDig.map((c) => [c.id, c.nombre]));
   const proximas = detalle
     .filter((d) => d.vencimiento >= hoyDias)
     .sort((a, b) => a.vencimiento - b.vencimiento)
