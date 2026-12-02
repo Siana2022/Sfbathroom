@@ -69,6 +69,9 @@ export default function Nav({ userEmail, rol }: { userEmail?: string; rol?: stri
           <Link key="/alertas-comercial" href="/alertas-comercial" className={activo('/alertas-comercial')}>
             Mis alertas
           </Link>
+          <Link key="/reclamaciones" href="/reclamaciones" className={activo('/reclamaciones')}>
+            Reclamaciones
+          </Link>
         </>
       )}
 
@@ -117,6 +120,11 @@ export default function Nav({ userEmail, rol }: { userEmail?: string; rol?: stri
       ))}
       {!esComercial && (
         <>
+          {['admin', 'direccion'].includes(rol ?? '') && (
+            <Link key="/reclamaciones" href="/reclamaciones" className={activo('/reclamaciones')}>
+              Reclamaciones
+            </Link>
+          )}
           {['admin', 'direccion'].includes(rol ?? '') && (
             <Link key="/interacciones/pendientes" href="/interacciones/pendientes" className={activo('/interacciones/pendientes')}>
               Interacciones pendientes
