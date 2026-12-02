@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { getPresupuesto } from '@/lib/datos/presupuesto';
 import { getEmpresaPorCodigo } from '@/lib/datos/facturacion';
 import { getFacturaIdsFiltradas, filtrarPorIds } from '@/lib/datos/filtros';
 import { lineasPorFacturas } from '@/lib/datos/lineas';
@@ -382,12 +383,15 @@ async function handleCumplimiento(
     ? (await netaPorLineas(supabase, empId, desde, hasta, ids, artIds)).neta
     : await handleVentasNetas(supabase, empId, desde, hasta, ids, null, ventas);
 
-  let pq = supabase.from('presupuesto').select('importe').eq('empresa_id', empId).eq('ejercicio', anio);
-  if (filtros?.cliente_id) pq = pq.eq('cliente_id', filtros.cliente_id);
-  if (filtros?.comercial_id) pq = pq.eq('comercial_id', filtros.comercial_id);
-  if (filtros?.familia_id) pq = pq.eq('familia_id', filtros.familia_id);
-  const { data } = await pq;
-  const presupuesto = (data ?? []).reduce((s: number, r: { importe: number }) => s + Number(r.importe ?? 0), 0);
+  const filasPres = await getPresupuesto(supabase, empId, anio);
+  const presupuesto = filasPres
+    .filter(
+      (f) =>
+        (!filtros?.cliente_id || f.cliente_id === filtros.cliente_id) &&
+        (!filtros?.comercial_id || f.comercial_id === filtros.comercial_id) &&
+        (!filtros?.familia_id || f.familia_id === filtros.familia_id),
+    )
+    .reduce((s, f) => s + Number(f.importe ?? 0), 0);
   return presupuesto > 0 ? (neta / presupuesto) * 100 : 0;
 }
 

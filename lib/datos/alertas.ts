@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { getPresupuesto } from '@/lib/datos/presupuesto';
 import { getEmpresaPorCodigo } from '@/lib/datos/facturacion';
 import { getStock } from '@/lib/datos/stock';
 import { getCobros } from '@/lib/datos/cobros';
@@ -169,12 +170,8 @@ export async function getAlertas(codigoEmpresa: string, anio: number): Promise<A
       const trim = Math.floor((Number(fecha.slice(5, 7)) - 1) / 3) + 1;
       if (trim === trimActual) trimNeta += base;
     }
-    const { data: presRes } = await supabase
-      .from('presupuesto')
-      .select('importe')
-      .eq('empresa_id', empresa.id)
-      .eq('ejercicio', anio);
-    for (const p of presRes ?? []) presupuesto += Number((p as { importe: number }).importe ?? 0);
+    const presRes = await getPresupuesto(supabase, empresa.id, anio);
+    for (const p of presRes) presupuesto += Number(p.importe ?? 0);
   }
   const cumplimiento = presupuesto > 0 ? (neta / presupuesto) * 100 : null;
   const saturadoImporte = trimNeta > satImporte;

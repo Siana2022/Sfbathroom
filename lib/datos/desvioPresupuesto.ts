@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { getPresupuesto } from '@/lib/datos/presupuesto';
 import { getEmpresaPorCodigo } from '@/lib/datos/facturacion';
 import { filtrarPorIds, getFacturaIdsFiltradas, hayFiltros, type Filtros } from '@/lib/datos/filtros';
 import { lineasPorFacturas } from '@/lib/datos/lineas';
@@ -71,10 +72,12 @@ export async function getDesvioPresupuesto(codigoEmpresa: string, anio: number, 
   }
   const tipoFactura = new Map(facturas.map((f) => [f.id, f.tipo_documento]));
 
+  // Una sola consulta paginada: las tres de antes se cortaban en 1.000 filas.
+  const presupuesto = await getPresupuesto(supabase, empresa.id, anio);
   const [presCli, presCom, presFam, cli, com, fam, articulosFam] = await Promise.all([
-    supabase.from('presupuesto').select('cliente_id, importe').eq('empresa_id', empresa.id).eq('ejercicio', anio),
-    supabase.from('presupuesto').select('comercial_id, importe').eq('empresa_id', empresa.id).eq('ejercicio', anio),
-    supabase.from('presupuesto').select('familia_id, importe').eq('empresa_id', empresa.id).eq('ejercicio', anio),
+    Promise.resolve({ data: presupuesto }),
+    Promise.resolve({ data: presupuesto }),
+    Promise.resolve({ data: presupuesto }),
     todasLasFilas<{ id: string; nombre: string }>((desde) =>
       supabase
         .from('clientes')
@@ -103,7 +106,7 @@ export async function getDesvioPresupuesto(codigoEmpresa: string, anio: number, 
     netaFamilia.set(famLinea, (netaFamilia.get(famLinea) ?? 0) + Number(l.importe ?? 0));
   }
 
-  const suma = (filas: { [k: string]: string | number }[] | null, clave: string) => {
+  const suma = (filas: { [k: string]: string | number | null }[] | null, clave: string) => {
     const m = new Map<string, number>();
     for (const f of filas ?? []) {
       const id = String(f[clave] ?? '');
@@ -116,7 +119,7 @@ export async function getDesvioPresupuesto(codigoEmpresa: string, anio: number, 
   const presComMap = suma(presCom.data, 'comercial_id');
   const famNombrePres = new Map(((fam.data ?? []) as { id: string; nombre: string }[]).map((f) => [f.id, f.nombre]));
   const presFamMap = new Map<string, number>();
-  for (const f of (presFam.data ?? []) as { familia_id: string | null; importe: number }[]) {
+  for (const f of (presFam.data ?? []) as { familia_id: string | null; importe: number | null }[]) {
     const nombreFam = f.familia_id ? famNombrePres.get(f.familia_id) : null;
     if (!nombreFam) continue;
     presFamMap.set(nombreFam, (presFamMap.get(nombreFam) ?? 0) + Number(f.importe ?? 0));

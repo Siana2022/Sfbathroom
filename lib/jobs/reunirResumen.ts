@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { netaDeDocumento } from '@/lib/datos/neta';
+import { getPresupuesto } from '@/lib/datos/presupuesto';
 
 // Unidades NETAS (facturas + notas de cargo − abonos). Las líneas de abono ya llevan cantidad negativa.
 const TIPOS_UNIDADES = new Set(['factura', 'abono', 'nota_cargo']);
@@ -46,12 +47,8 @@ export async function reunirResumen(supabase: SupabaseClient, empresaCodigo: str
   }
 
   // Cumplimiento presupuesto
-  const { data: presupuesto } = await supabase
-    .from('presupuesto')
-    .select('importe')
-    .eq('empresa_id', empId)
-    .eq('ejercicio', anio);
-  const presupuestoTotal = (presupuesto ?? []).reduce((s: number, r: { importe: number }) => s + Number(r.importe ?? 0), 0);
+  const presupuesto = await getPresupuesto(supabase, empId, anio);
+  const presupuestoTotal = presupuesto.reduce((s, r) => s + Number(r.importe ?? 0), 0);
   const cumplimiento = presupuestoTotal > 0 ? (neta / presupuestoTotal) * 100 : null;
 
   // DSO y vencido: v_aging

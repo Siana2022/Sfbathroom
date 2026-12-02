@@ -4,6 +4,7 @@ import { getUsuario } from '@/lib/datos/role';
 import { filtrarPorIds, getFacturaIdsFiltradas, hayFiltros, type Filtros } from '@/lib/datos/filtros';
 import { lineasPorFacturas } from '@/lib/datos/lineas';
 import { todasLasFilas, TAMANO_PAGINA } from '@/lib/datos/query';
+import { getPresupuesto } from '@/lib/datos/presupuesto';
 import { ventasFiltradoRpc } from '@/lib/datos/ventas';
 import { contarSufijos, grupoComercial } from '@/lib/agrupacionComercial';
 
@@ -226,10 +227,11 @@ async function getFacturacionRpc(
   empresa: EmpresaSel,
   anio: number,
 ): Promise<FacturacionData | null> {
-  const [rpcRes, presupuestoRes] = await Promise.all([
+  const [rpcRes, presupuestoFilas] = await Promise.all([
     supabase.rpc('perf_facturacion', { p_codigo_empresa: empresa.codigo, p_anio: anio }),
-    supabase.from('presupuesto').select('mes, importe').eq('empresa_id', empresa.id).eq('ejercicio', anio),
+    getPresupuesto(supabase, empresa.id, anio),
   ]);
+  const presupuestoRes = { data: presupuestoFilas };
   if (rpcRes.error || !rpcRes.data) return null;
 
   const d = rpcRes.data as {
@@ -317,18 +319,16 @@ async function calcular_getFacturacion(codigoEmpresa: string, anio: number, filt
     if (rpc) return rpc;
   }
 
-  const presupuestoP = filtros?.marca || filtros?.familia
-    ? Promise.resolve({ data: [] as unknown[] })
-    : (() => {
-        let pq = supabase
-          .from('presupuesto')
-          .select('mes, importe')
-          .eq('empresa_id', empresa.id)
-          .eq('ejercicio', anio);
-        if (filtros?.cliente) pq = pq.eq('cliente_id', filtros.cliente);
-        if (filtros?.comercial) pq = pq.eq('comercial_id', filtros.comercial);
-        return pq;
-      })();
+  const presupuestoP: Promise<{ data: unknown }> =
+    filtros?.marca || filtros?.familia
+      ? Promise.resolve({ data: [] as unknown[] })
+      : getPresupuesto(supabase, empresa.id, anio).then((filas) => ({
+          data: filas.filter(
+            (f) =>
+              (!filtros?.cliente || f.cliente_id === filtros.cliente) &&
+              (!filtros?.comercial || f.comercial_id === filtros.comercial),
+          ),
+        }));
 
   // Con filtros: facturas+líneas ya filtradas en SQL (una llamada). Fallback al camino antiguo.
   const ventasFil = conFiltros
