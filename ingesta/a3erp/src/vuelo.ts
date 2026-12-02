@@ -14,6 +14,11 @@ function rangoReconciliacion(): Rango {
   return { desde: cfg.periodoStart, hasta: hoyISO() };
 }
 
+function rangoIncremental(): Rango {
+  const hasta = hoyISO();
+  return { desde: menosDias(hasta, cfg.ventanaIncremental), hasta };
+}
+
 function construirSQL(base: string, desde: string, hasta: string): string {
   const filtro = a3.sqlVentas.filtroFecha.replace('{desde}', desde).replace('{hasta}', hasta);
   return a3.sqlVentas.consulta.replace('{RANGO}', filtro).replaceAll('{base}', base);
@@ -86,7 +91,9 @@ async function main(): Promise<void> {
     ? { desde: args.desde, hasta: args.hasta }
     : args.modo === 'reconciliacion'
       ? rangoReconciliacion()
-      : rangoDiario();
+      : args.modo === 'incremental'
+        ? rangoIncremental()
+        : rangoDiario();
 
   console.log(`[a3erp] empresa=${empresa.codigo} base=${empresa.base} modo=${args.modo} desde=${rango.desde} hasta=${rango.hasta}`);
 

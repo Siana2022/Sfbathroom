@@ -1,7 +1,8 @@
 # A3ERP · Ingesta automatica en este PC
 
-Este PC carga cada noche las ventas de A3ERP (SQooL Server, via VPN) a Supabase,
-y el cuadro de mando de la web las lee. No hay que lanzar nada a mano.
+Este PC carga las ventas de A3ERP (SQL Server, via VPN) a Supabase, y el cuadro
+de mando de la web las lee. Dos ritmos: cada 30 minutos sube lo nuevo, y cada
+noche hace la carga grande (reconciliacion completa). No hay que lanzar nada a mano.
 
 ## 0. Requisitos
 
@@ -48,18 +49,24 @@ Ejecuta **como administrador**:
 
 Crea dos tareas en el Programador de tareas de Windows:
 
-    sfbathroom-Ingesta-Diaria     lunes a sabado a las 22:00  (ventana de 45 dias)
-    sfbathroom-Ingesta-Semanal    domingos a las 22:00        (reconciliacion completa)
+    sfbathroom-Ingesta-Incremental  cada 30 minutos       (sube lo nuevo: ventas de los ultimos 3 dias)
+    sfbathroom-Ingesta-Diaria       todos los dias 22:00  (lo grande: reconciliacion completa + maestros)
 
-Cada noche carga SF, FUX y DOT en serie. Si alguna empresa falla, manda un
-correo de aviso al buzon configurado en la web (ALERTAS_EMAIL_TO).
+Y borra la antigua `sfbathroom-Ingesta-Semanal` si existe (ya no hace falta:
+la diaria hace la reconciliacion completa cada dia).
+
+El incremental sube SF, FUX y DOT en serie en segundos. La diaria deja todo
+cuadrado por la noche. Si alguna empresa falla, manda un correo de aviso al
+buzon configurado en la web (ALERTAS_EMAIL_TO).
 
 ## 5. Probar sin esperar a la hora
 
+    schtasks /Run /TN "sfbathroom-Ingesta-Incremental"
     schtasks /Run /TN "sfbathroom-Ingesta-Diaria"
 
 Y mira el resultado en el log del dia:
 
+    ingesta\logs\ingesta-incremental-AAAA-MM-DD.log
     ingesta\logs\ingesta-diaria-AAAA-MM-DD.log
 
 ## 6. Logs y avisos
