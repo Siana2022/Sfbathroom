@@ -13,8 +13,16 @@ const TIPO: Record<string, 'apertura' | 'clic' | 'rebote' | 'queja' | 'entrega' 
 };
 
 function firmaValida(cuerpo: string, id: string, timestamp: string, firma: string): boolean {
-  const secreto = process.env.RESEND_WEBHOOK_SECRET;
-  if (!secreto) return false;
+  const raw = process.env.RESEND_WEBHOOK_SECRET;
+  if (!raw) return false;
+
+  // Svix: el secreto viene como `whsec_<base64>`; la clave es el base64 decodificado.
+  const secreto = raw.startsWith('whsec_') ? Buffer.from(raw.slice(6), 'base64') : Buffer.from(raw, 'utf8');
+
+  // Ventana de 5 minutos, como exige Svix.
+  const ts = Number(timestamp);
+  if (!Number.isFinite(ts) || Math.abs(Date.now() / 1000 - ts) > 300) return false;
+
   const esperado = createHmac('sha256', secreto).update(`${id}.${timestamp}.${cuerpo}`).digest('base64');
   const recibidas = firma.split(' ').map((f) => f.split(',')[1]).filter(Boolean);
   return recibidas.some((f) => {

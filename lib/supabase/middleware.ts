@@ -19,12 +19,18 @@ export async function updateSession(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const esRutaLogin = path === '/login';
   const esRutaJobs = path === '/api/jobs/jobs' || path.startsWith('/api/jobs/');
+  // Públicas por diseño: el enlace de baja del email y el webhook del proveedor
+  // (que se autentica con su propia firma). Sin esto, la baja no se registraba
+  // nunca y Resend recibía un 307 en cada evento.
+  const esRutaPublica = path === '/api/marketing/baja' || path.startsWith('/api/webhooks/');
 
   // Cron de Vercel: /api/jobs/* se autentica con JOBS_CRON_SECRET
   // (cabecera Authorization o query ?secret=), sin sesión de usuario.
   if (esRutaJobs && (tieneSecretJobs(request) || path === '/api/jobs/jobs')) {
     return supabaseResponse;
   }
+  if (esRutaPublica) return supabaseResponse;
+
   if (esRutaJobs && !tieneSecretJobs(request)) {
     const url = request.nextUrl.clone();
     url.pathname = '/login';

@@ -1,3 +1,4 @@
+import { todasLasFilas, TAMANO_PAGINA } from '@/lib/datos/query';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cookies } from 'next/headers';
@@ -37,13 +38,14 @@ export default async function CampanaPage({ params }: { params: { id: string } }
     total: number;
   };
 
-  const { data: eventosRaw } = await supabase
-    .from('campana_eventos')
-    .select('email, tipo')
-    .eq('campana_id', c.id)
-    .limit(20000);
-
-  const eventos = (eventosRaw ?? []) as { email: string | null; tipo: string }[];
+  // Sin paginar, PostgREST cortaba en 1.000 y las métricas salían a la baja.
+  const eventos = await todasLasFilas<{ email: string | null; tipo: string }>((desde) =>
+    supabase
+      .from('campana_eventos')
+      .select('email, tipo')
+      .eq('campana_id', c.id)
+      .range(desde, desde + TAMANO_PAGINA - 1),
+  );
   const unicos = (tipo: string) =>
     new Set(eventos.filter((e) => e.tipo === tipo).map((e) => (e.email ?? '').toLowerCase())).size;
   const metricas = {
