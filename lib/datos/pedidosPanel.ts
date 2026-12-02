@@ -56,12 +56,12 @@ function numero(f: Fila): string {
  * Pedidos pendientes de servir, con sus líneas y la última observación.
  * Es la vista operativa: qué hay pendiente, qué tiene fecha y qué va tarde.
  */
-async function cargarPanel(codigoEmpresa: string, anio: number): Promise<PedidosPanel> {
+async function cargarPanel(codigoEmpresa: string, anio: number, filtros?: { cliente?: string }): Promise<PedidosPanel> {
   const supabase = createClient();
   const empresa = await getEmpresaPorCodigo(codigoEmpresa);
   const hoyISO = new Date().toISOString().slice(0, 10);
 
-  const { data, error } = await supabase
+  let query = supabase
     .from('pedidos')
     .select(
       'id, numero_erp, serie, fecha, fecha_entrada, fecha_prometida, importe, estado, situacion, situacion_detalle, cliente_nombre, cliente_id',
@@ -69,8 +69,10 @@ async function cargarPanel(codigoEmpresa: string, anio: number): Promise<Pedidos
     .eq('empresa_id', empresa.id)
     // Se filtra en la consulta: sin esto, PostgREST corta en 1.000 filas y, ordenando
     // por fecha ascendente, solo llegarían los pedidos más antiguos (todos servidos).
-    .or('estado.eq.pendiente,estado.eq.captado')
-    .order('fecha_entrada', { ascending: true });
+    .or('estado.eq.pendiente,estado.eq.captado');
+
+  const consulta = filtros?.cliente ? query.eq('cliente_id', filtros.cliente) : query;
+  const { data, error } = await consulta.order('fecha_entrada', { ascending: true });
 
   if (error) throw new Error(`pedidos ${empresa.codigo}: ${error.message}`);
 
@@ -161,13 +163,17 @@ async function cargarPanel(codigoEmpresa: string, anio: number): Promise<Pedidos
   };
 }
 
-export async function getPedidosPanel(codigoEmpresa: string, anio: number): Promise<PedidosPanel> {
-  return cargarPanel(codigoEmpresa, anio);
+export async function getPedidosPanel(
+  codigoEmpresa: string,
+  anio: number,
+  filtros?: { cliente?: string },
+): Promise<PedidosPanel> {
+  return cargarPanel(codigoEmpresa, anio, filtros);
 }
 
 /** Vista fusionada de las tres empresas para el comercial. */
-export async function getPedidosPanelFusionado(anio: number): Promise<PedidosPanel> {
-  const partes = await Promise.all(EMPRESAS.map((e) => cargarPanel(e.codigo, anio)));
+export async function getPedidosPanelFusionado(anio: number, filtros?: { cliente?: string }): Promise<PedidosPanel> {
+  const partes = await Promise.all(EMPRESAS.map((e) => cargarPanel(e.codigo, anio, filtros)));
   const conEmpresa = (lista: PedidoOperativo[], codigo: string) => lista.map((p) => ({ ...p, empresa: codigo }));
 
   return {
