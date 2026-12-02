@@ -20,6 +20,11 @@ export default function BuscadorClientes({ q, empresa }: { q?: string; empresa?:
       />
       <button type="submit" className="boton boton-primario">Buscar</button>
       {q ? <Link href={volver} className="boton">Limpiar</Link> : null}
+      {q ? (
+        <span style={{ fontSize: 13, color: 'var(--muted)' }}>
+          Mostrando solo los clientes que coinciden: los KPIs y las tablas están acotados a ellos.
+        </span>
+      ) : null}
     </form>
   );
 }
