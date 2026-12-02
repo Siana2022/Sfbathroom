@@ -125,8 +125,9 @@ export async function getCobros(codigoEmpresa: string, anio: number, filtros?: F
       .select('cliente_id, pendiente, dias_mora')
       .eq('empresa_id', empresa.id);
     if (clienteId) agingQuery = agingQuery.eq('cliente_id', clienteId);
-    const { data: aging } = await agingQuery;
-    const filas = (aging ?? []) as FilaAging[];
+    const filas = await todasLasFilas<FilaAging>((desde) =>
+      agingQuery.range(desde, desde + TAMANO_PAGINA - 1),
+    );
     for (const f of filas) {
       const pend = Number(f.pendiente ?? 0);
       saldoTotal += pend;
@@ -168,8 +169,12 @@ export async function getCobros(codigoEmpresa: string, anio: number, filtros?: F
     .select('cliente_id, importe, impagado, fecha')
     .eq('empresa_id', empresa.id);
   if (clienteId) cobrosQuery = cobrosQuery.eq('cliente_id', clienteId);
-  const { data: cobrosRaw } = await cobrosQuery;
-  const cobros = ((cobrosRaw ?? []) as unknown as FilaCobro[]).filter((c) => !c.impagado);
+  // Sin paginar, PostgREST corta en 1.000: se perdían pagos y el saldo por cliente
+  // salía inflado.
+  const cobrosRaw = await todasLasFilas<FilaCobro>((desde) =>
+    cobrosQuery.range(desde, desde + TAMANO_PAGINA - 1),
+  );
+  const cobros = cobrosRaw.filter((c) => !c.impagado);
 
   let pedidosQuery = supabase
     .from('pedidos')
@@ -181,8 +186,9 @@ export async function getCobros(codigoEmpresa: string, anio: number, filtros?: F
 
   let clisQuery = supabase.from('clientes').select('id, nombre, limite_credito').eq('empresa_id', empresa.id);
   if (clienteId) clisQuery = clisQuery.eq('id', clienteId);
-  const { data: clisRaw } = await clisQuery;
-  const clientes = (clisRaw ?? []) as unknown as { id: string; nombre: string; limite_credito: number | null }[];
+  const clientes = await todasLasFilas<{ id: string; nombre: string; limite_credito: number | null }>((desde) =>
+    clisQuery.range(desde, desde + TAMANO_PAGINA - 1),
+  );
 
   const carteraPedido = new Map<string, number>();
   let riesgoVivoTotal = 0;
