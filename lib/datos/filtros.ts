@@ -5,6 +5,8 @@ import { getEmpresaPorCodigo } from '@/lib/datos/facturacion';
 import { todasLasFilas, TAMANO_LOTE, TAMANO_PAGINA } from '@/lib/datos/query';
 
 export type Filtros = {
+  /** Búsqueda libre por nombre de cliente (pestaña Clientes del comercial). */
+  q?: string;
   cliente?: string;
   comercial?: string;
   familia?: string;
@@ -15,7 +17,7 @@ export type Filtros = {
 
 export type SearchParams = { [key: string]: string | string[] | undefined };
 
-const CLAVES: (keyof Filtros)[] = ['cliente', 'comercial', 'familia', 'marca', 'desde', 'hasta'];
+const CLAVES: (keyof Filtros)[] = ['q', 'cliente', 'comercial', 'familia', 'marca', 'desde', 'hasta'];
 
 export function parseFiltros(sp: SearchParams | undefined): Filtros {
   const f: Filtros = {};

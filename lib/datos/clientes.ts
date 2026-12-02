@@ -351,7 +351,10 @@ async function calcularClientes(codigoEmpresa: string, anio: number, filtros?: F
     .sort((a, b) => b.delta - a.delta)
     .slice(0, 12);
 
-  const tabla = [...porCliente.entries()]
+  // Búsqueda libre por nombre: cuando hay texto se devuelven todas las coincidencias
+  // (hasta 100 por empresa), no solo el top 15 que se pinta sin filtro.
+  const busqueda = (filtros?.q ?? '').trim().toLowerCase();
+  const tablaCompleta = [...porCliente.entries()]
     .map(([id, v]) => ({
       id,
       nombre: nombreCliente.get(id) ?? '—',
@@ -364,8 +367,9 @@ async function calcularClientes(codigoEmpresa: string, anio: number, filtros?: F
       ticket: v.facturas > 0 ? v.neta / v.facturas : 0,
       comercial: nombreComercial.get(comercialDeCliente.get(id) ?? '') ?? null,
     }))
-    .sort((a, b) => b.neta - a.neta)
-    .slice(0, 15);
+    .filter((c) => !busqueda || c.nombre.toLowerCase().includes(busqueda))
+    .sort((a, b) => b.neta - a.neta);
+  const tabla = tablaCompleta.slice(0, busqueda ? 100 : 15);
 
   // Familias para las columnas de la matriz: ya vienen en el Promise.all.
   const familiasOrden = (((familiasRaw as { data: { familia: string }[] | null } | null)?.data ?? []) as { familia: string }[])
