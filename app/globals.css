@@ -1167,6 +1167,8 @@ table.tabla .td-pos { color: var(--verde); }
   .content h1 { font-size: 23px; }
   .content h1::after { margin-top: 10px; }
   .grid-kpis, .grid-cards, .grid-bloques { grid-template-columns: 1fr; }
+  /* iOS hace zoom al enfocar un campo con letra < 16px. Con 16px no amplía. */
+  input, textarea, select { font-size: 16px !important; }
 }
 
 /* ---------------- Tarta y layout en dos columnas ---------------- */
