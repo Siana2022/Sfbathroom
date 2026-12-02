@@ -137,19 +137,22 @@ async function cargarPanel(codigoEmpresa: string, anio: number): Promise<Pedidos
     };
   });
 
-  const programados = pedidos
-    .filter((p) => p.fechaPrometida)
-    .sort((a, b) => (a.fechaPrometida ?? '').localeCompare(b.fechaPrometida ?? ''));
+  // Tres listas disjuntas: sin fecha, con fecha futura y fuera de plazo. Si no, las
+  // mismas filas aparecían en dos tablas a la vez.
+  const pendientesSinFecha = pedidos.filter((p) => !p.fechaPrometida);
   const fueraPlazo = pedidos
     .filter((p) => p.diasRetraso !== null)
     .sort((a, b) => (b.diasRetraso ?? 0) - (a.diasRetraso ?? 0));
+  const programados = pedidos
+    .filter((p) => p.fechaPrometida && p.diasRetraso === null)
+    .sort((a, b) => (a.fechaPrometida ?? '').localeCompare(b.fechaPrometida ?? ''));
 
   const suma = (lista: PedidoOperativo[]) => lista.reduce((s, p) => s + p.importe, 0);
 
   return {
     empresa: { codigo: empresa.codigo, nombre: empresa.nombre },
     anio,
-    pendientes: pedidos,
+    pendientes: pendientesSinFecha,
     programados,
     fueraPlazo,
     importePendiente: suma(pedidos),
