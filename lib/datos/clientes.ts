@@ -2,7 +2,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getEmpresaPorCodigo } from '@/lib/datos/facturacion';
 import { filtrarPorIds, getFacturaIdsFiltradas, hayFiltros, type Filtros } from '@/lib/datos/filtros';
 import { lineasPorFacturas } from '@/lib/datos/lineas';
-import { todasLasFilas, TAMANO_PAGINA } from '@/lib/datos/query';
+import { enLotes, todasLasFilas, TAMANO_PAGINA } from '@/lib/datos/query';
 import { ventasFacturasRangoRpc } from '@/lib/datos/ventas';
 import { memo } from '@/lib/perf/memo';
 import { getUsuario } from '@/lib/datos/role';
@@ -379,14 +379,16 @@ async function calcularClientes(codigoEmpresa: string, anio: number, filtros?: F
     .map(([id]) => id);
   const top12 = new Set(top12Ids);
   const idsFacturasTop = idsFacturasAnio.filter((fid) => top12.has(clienteDeFactura.get(fid) ?? ''));
-  const lineasClientes: FilaLinea[] = [];
-  for (let i = 0; i < idsFacturasTop.length; i += 200) {
-    const { data } = await supabase
-      .from('factura_lineas')
-      .select('factura_id, articulo_id')
-      .in('factura_id', idsFacturasTop.slice(i, i + 200));
-    if (data) lineasClientes.push(...(data as unknown as FilaLinea[]));
-  }
+  // Un lote de 200 facturas puede pasar de 1.000 líneas: hay que paginar.
+  const lineasClientes = await enLotes<FilaLinea>(
+    (lote, desde) =>
+      supabase
+        .from('factura_lineas')
+        .select('factura_id, articulo_id')
+        .in('factura_id', lote)
+        .range(desde, desde + TAMANO_PAGINA - 1),
+    idsFacturasTop,
+  );
 
   const familiaDeArticulo = new Map<string, string | null>();
   if (lineasClientes.length) {

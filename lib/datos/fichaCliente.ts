@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { getEmpresaPorCodigo } from '@/lib/datos/facturacion';
 import { netaDeDocumento } from '@/lib/datos/neta';
+import { enLotes, todasLasFilas, TAMANO_PAGINA } from '@/lib/datos/query';
 
 // Unidades NETAS (facturas + notas de cargo − abonos). Las líneas de abono ya llevan cantidad negativa.
 const TIPOS_UNIDADES = new Set(['factura', 'abono', 'nota_cargo']);
@@ -99,13 +100,23 @@ export async function getFichaCliente(codigoEmpresa: string, clienteId: string, 
       : Promise.resolve({ data: null }),
   ]);
 
-  const { data: facturas } = await supabase
-    .from('facturas')
-    .select('id, numero_erp, fecha, tipo_documento, total, base_imponible')
-    .eq('empresa_id', empresa.id)
-    .eq('cliente_id', clienteId)
-    .gte('fecha', `${anio - 2}-01-01`);
-  const filas = (facturas ?? []) as { id: string; numero_erp: string | null; fecha: string; tipo_documento: string; total: number; base_imponible: number }[];
+  const facturas = await todasLasFilas<{
+    id: string;
+    numero_erp: string | null;
+    fecha: string;
+    tipo_documento: string;
+    total: number;
+    base_imponible: number;
+  }>((desde) =>
+    supabase
+      .from('facturas')
+      .select('id, numero_erp, fecha, tipo_documento, total, base_imponible')
+      .eq('empresa_id', empresa.id)
+      .eq('cliente_id', clienteId)
+      .gte('fecha', `${anio - 2}-01-01`)
+      .range(desde, desde + TAMANO_PAGINA - 1),
+  );
+  const filas = facturas as unknown as { id: string; numero_erp: string | null; fecha: string; tipo_documento: string; total: number; base_imponible: number }[];
 
   const delAnio = filas.filter((f) => f.fecha.slice(0, 4) === String(anio));
   const delPrevio = filas.filter((f) => f.fecha.slice(0, 4) === String(anio - 1));
@@ -136,11 +147,15 @@ export async function getFichaCliente(codigoEmpresa: string, clienteId: string, 
   let topMap = new Map<string, { nombre: string; unidades: number; importe: number }>();
   for (let i = 0; i < facturasAnioIds.length; i += 150) {
     const lote = facturasAnioIds.slice(i, i + 150);
-    const { data: lineas } = await supabase
-      .from('factura_lineas')
-      .select('cantidad, importe, articulo_id')
-      .in('factura_id', lote);
-    for (const l of (lineas ?? []) as { cantidad: number; importe: number; articulo_id: string | null }[]) {
+    // Un lote de 150 facturas puede pasar de 1.000 líneas: hay que paginar.
+    const lineas = await todasLasFilas<{ cantidad: number; importe: number; articulo_id: string | null }>((desde) =>
+      supabase
+        .from('factura_lineas')
+        .select('cantidad, importe, articulo_id')
+        .in('factura_id', lote)
+        .range(desde, desde + TAMANO_PAGINA - 1),
+    );
+    for (const l of lineas) {
       unidades += Number(l.cantidad ?? 0);
       if (l.articulo_id) {
         const a = topMap.get(l.articulo_id) ?? { nombre: '', unidades: 0, importe: 0 };
@@ -150,8 +165,13 @@ export async function getFichaCliente(codigoEmpresa: string, clienteId: string, 
       }
     }
   }
-  const nombresArt = await supabase.from('articulos').select('id, nombre').in('id', [...topMap.keys()]);
-  for (const a of (nombresArt.data ?? []) as { id: string; nombre: string }[]) {
+  // Troceado: con muchas referencias la URL de `.in` supera el límite del gateway.
+  const nombresArt = await enLotes<{ id: string; nombre: string }>(
+    (lote, desde) =>
+      supabase.from('articulos').select('id, nombre').in('id', lote).range(desde, desde + TAMANO_PAGINA - 1),
+    [...topMap.keys()],
+  );
+  for (const a of nombresArt) {
     const t = topMap.get(a.id);
     if (t) t.nombre = a.nombre;
   }

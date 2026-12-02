@@ -99,11 +99,21 @@ async function cargarAgenda(codigos?: string[]): Promise<AgendaData> {
   const ids = empresas.map((e) => e.id);
   const empresaPorId = new Map(empresas.map((e) => [e.id, e]));
 
-  const { data: notasRaw } = await supabase
-    .from('agenda_notas')
-    .select('id, agenda_id, texto, created_at, tipo, motivo')
-    .in('empresa_id', ids)
-    .order('created_at', { ascending: true });
+  const notasRaw = await todasLasFilas<{
+    id: string;
+    agenda_id: string;
+    texto: string;
+    created_at: string;
+    tipo: string;
+    motivo: string | null;
+  }>((desde) =>
+    supabase
+      .from('agenda_notas')
+      .select('id, agenda_id, texto, created_at, tipo, motivo')
+      .in('empresa_id', ids)
+      .order('created_at', { ascending: true })
+      .range(desde, desde + TAMANO_PAGINA - 1),
+  );
 
   const seguimientoPorEvento = new Map<string, NotaAgenda[]>();
   for (const n of (notasRaw ?? []) as {
@@ -119,11 +129,14 @@ async function cargarAgenda(codigos?: string[]): Promise<AgendaData> {
     seguimientoPorEvento.set(n.agenda_id, arr);
   }
 
-  const { data: eventosRaw } = await supabase
-    .from('agenda')
-    .select('id, empresa_id, comercial_id, cliente_id, fecha, hora, asunto, tipo, notas, completada, estado, importe_estimado, pedido_ref, motivo_cierre, proxima_reunion_id')
-    .in('empresa_id', ids)
-    .order('fecha', { ascending: true });
+  const eventosRaw = await todasLasFilas<Record<string, unknown>>((desde) =>
+    supabase
+      .from('agenda')
+      .select('id, empresa_id, comercial_id, cliente_id, fecha, hora, asunto, tipo, notas, completada, estado, importe_estimado, pedido_ref, motivo_cierre, proxima_reunion_id')
+      .in('empresa_id', ids)
+      .order('fecha', { ascending: true })
+      .range(desde, desde + TAMANO_PAGINA - 1),
+  );
 
   const clientes = await todasLasFilas<{
     id: string;
