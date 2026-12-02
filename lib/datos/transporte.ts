@@ -29,7 +29,8 @@ export async function getCosteTransporte(codigoEmpresa: string, anio: number): P
 
   if (!error && data) {
     for (const r of data as any[]) {
-      const importe = Number(r.total_importe ?? r.total_base ?? 0);
+      // Base imponible, no el total con IVA: es el criterio del resto de la app.
+      const importe = Number(r.total_base ?? r.total_importe ?? 0);
       if (r.categoria === 'fletes') flete += importe;
       else if (r.categoria === 'aduanas') aduana += importe;
       else if (r.categoria === 'transporte_interior') transporteInterior += importe;
