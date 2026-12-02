@@ -107,7 +107,7 @@ async function main() {
 
       const filas = (
         await pool.request().query(`
-          SELECT c.CODCLI, c.FORPAG, c.DOCPAG, c.TARIFA, c.DIASPAGO1, c.RIESGOCON, c.SUPRIESGO,
+          SELECT c.CODCLI, c.FORPAG, c.DOCPAG, c.TARIFA, c.DIASPAGO1, c.RIESGOCON, c.SUPRIESGO, c.DESC1, c.DESC2, c.DESC3, c.DESC4,
                  o.OBSERVACIONES
           FROM ${base}.dbo.[__CLIENTES] c
           LEFT JOIN ${base}.dbo.[__ORGANIZACION] o ON o.IDORG = c.IDORG
@@ -131,6 +131,10 @@ async function main() {
           riesgo_concedido: num(c.RIESGOCON),
           riesgo_actual: num(c.SUPRIESGO),
           observaciones: limpio(c.OBSERVACIONES),
+          descuento_1: num(c.DESC1),
+          descuento_2: num(c.DESC2),
+          descuento_3: num(c.DESC3),
+          descuento_4: num(c.DESC4),
         });
       }
 

@@ -25,6 +25,10 @@ export type FichaCliente = {
     riesgoConcedido: number | null;
     riesgoActual: number | null;
     observaciones: string | null;
+    descuento1: number | null;
+    descuento2: number | null;
+    descuento3: number | null;
+    descuento4: number | null;
     estado: string;
     fechaPrimerPedido: string | null;
     comercial: string | null;
@@ -74,7 +78,7 @@ export async function getFichaCliente(codigoEmpresa: string, clienteId: string, 
 
   const { data: clienteRaw } = await supabase
     .from('clientes')
-    .select('id, nombre, codigo_erp, cif, nombre_fiscal, direccion, poblacion, provincia, pais_facturacion, telefono, email, persona_contacto, forma_pago, tarifa_codigo, dias_pago, riesgo_concedido, riesgo_actual, estado, fecha_primer_pedido, comercial_id, grupo_id, observaciones')
+    .select('id, nombre, codigo_erp, cif, nombre_fiscal, direccion, poblacion, provincia, pais_facturacion, telefono, email, persona_contacto, forma_pago, tarifa_codigo, dias_pago, riesgo_concedido, riesgo_actual, estado, fecha_primer_pedido, comercial_id, grupo_id, observaciones, descuento_1, descuento_2, descuento_3, descuento_4')
     .eq('id', clienteId)
     .eq('empresa_id', empresa.id)
     .maybeSingle();
@@ -86,6 +90,7 @@ export async function getFichaCliente(codigoEmpresa: string, clienteId: string, 
     telefono: string | null; email: string | null; persona_contacto: string | null;
     forma_pago: string | null; tarifa_codigo: string | null; dias_pago: number | null;
     riesgo_concedido: number | null; riesgo_actual: number | null; observaciones: string | null;
+    descuento_1: number | null; descuento_2: number | null; descuento_3: number | null; descuento_4: number | null;
     estado: string;
     fecha_primer_pedido: string | null; comercial_id: string | null; grupo_id: string | null;
   };
@@ -226,6 +231,10 @@ export async function getFichaCliente(codigoEmpresa: string, clienteId: string, 
       riesgoConcedido: c.riesgo_concedido,
       riesgoActual: c.riesgo_actual,
       observaciones: c.observaciones,
+      descuento1: c.descuento_1 === null ? null : Number(c.descuento_1),
+      descuento2: c.descuento_2 === null ? null : Number(c.descuento_2),
+      descuento3: c.descuento_3 === null ? null : Number(c.descuento_3),
+      descuento4: c.descuento_4 === null ? null : Number(c.descuento_4),
       estado: c.estado,
       fechaPrimerPedido: c.fecha_primer_pedido,
       comercial: (comercialRes.data as { nombre?: string } | null)?.nombre ?? null,

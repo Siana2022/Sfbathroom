@@ -318,3 +318,18 @@ con los scripts de ingesta alineados:
 
 Orden de aplicación en Supabase: `0080`, `0083`, `0089` **antes** de volver a lanzar
 `vuelo-pedidos.mjs` y `vuelo-lineas-pedido.mjs`.
+
+## 13. Descuentos por cliente (2 dic 2026)
+
+Diagnóstico con `diag-descuentos.mjs`:
+
+- `DESCUENT`: **vacía en SF y FUX**. En DOT hay 74 filas, pero son reglas por **familia de
+  artículo y familia de cliente** (`FAMART`/`FAMCLI`, tipo `CF`/`FF`), no descuentos por cliente.
+- `DESCUENTESP`: vacía en las tres.
+- El descuento por cliente está en **`__CLIENTES.DESC1..DESC4`**.
+
+Por eso se ingiere desde la ficha (`0101`): columnas `clientes.descuento_1..4`, que la app
+muestra en la ficha, bloque «Tarifas y precios», y `vuelo-clientes-credito.mjs` las envía.
+
+Las reglas por familia de DOT quedan **fuera**: si algún día se quieren usar para explicar el
+precio, hay que decidir cómo se cruzan con `pedido_lineas.origen_precio`.
