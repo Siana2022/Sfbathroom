@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
-import { bloques } from '@/lib/bloques';
+import { bloquesVisibles } from '@/lib/bloques';
 import { getFacturacion, getEmpresaPorCodigo } from '@/lib/datos/facturacion';
 import { getKpisPersonalizadosVistos } from '@/lib/datos/kpisVisibles';
 import { getMiDiaTodas } from '@/lib/datos/miDia';
@@ -303,7 +303,7 @@ export default async function Home() {
       <div className="card">
         <h2>Bloques del cuadro de mando</h2>
         <div className="chips">
-          {bloques.map((b) => (
+          {bloquesVisibles.map((b) => (
             <Link key={b.slug} href={b.slug} className="chip bloque chip-enlace">
               {b.numero}. {b.titulo}
             </Link>

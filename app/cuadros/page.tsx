@@ -4,7 +4,7 @@ import { getEmpresaPorCodigo } from '@/lib/datos/facturacion';
 import { getConsolidado } from '@/lib/datos/consolidado';
 import { ANIO_ACTUAL } from '@/lib/ejercicio';
 import { eur, numero } from '@/lib/formato';
-import { bloques } from '@/lib/bloques';
+import { bloques, bloquesVisibles } from '@/lib/bloques';
 
 
 const VISTAS = [
@@ -74,7 +74,7 @@ export default async function CuadrosPage() {
             Para: {v.destinatarios.join(' · ')}
           </p>
           <ul className="tablas">
-            {v.bloques.map((b) => {
+            {v.bloques.filter((b) => bloquesVisibles.some((x) => x.slug === b.slug)).map((b) => {
               const blk = bloques.find((x) => x.slug === b.slug);
               return (
                 <li key={b.slug}>

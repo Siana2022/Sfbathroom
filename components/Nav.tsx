@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { bloques, otrosModulos } from '@/lib/bloques';
+import { bloquesVisibles, otrosModulos } from '@/lib/bloques';
 
 export default function Nav({ userEmail, rol }: { userEmail?: string; rol?: string }) {
   const esComercial = rol === 'comercial';
@@ -67,7 +67,7 @@ export default function Nav({ userEmail, rol }: { userEmail?: string; rol?: stri
       )}
 
       {!esComercial && <p className="nav-group">Cuadro mando comercial</p>}
-      {!esComercial && bloques.map((b) => (
+      {!esComercial && bloquesVisibles.map((b) => (
         <Link key={b.slug} href={b.slug} className={activo(b.slug)}>
           <span className="nav-numero">{b.numero}</span> {b.titulo}
         </Link>
