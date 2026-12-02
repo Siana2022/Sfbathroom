@@ -190,7 +190,8 @@ async function pedidosInterno(codigoEmpresa: string, anio: number, filtros?: Fil
   // poblado en producción: se usa la situación del pedido y se avisa en la página.
   const sinEnlaceFacturas = pedidos.length > 0 && facturas.length === 0;
 
-  const esAnulado = (p: FilaPedido) => p.estado === 'anulado' || p.situacion === 'A';
+  // `situacion = 'A'` significa ABIERTO en A3ERP, no anulado (ver migración 0100).
+  const esAnulado = (p: FilaPedido) => p.estado === 'anulado';
   const esServido = (p: FilaPedido) =>
     sinEnlaceFacturas
       ? p.estado === 'servido' || p.situacion === 'S'
