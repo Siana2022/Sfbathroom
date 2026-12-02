@@ -66,7 +66,7 @@ type FilaFactura = { id: string; cliente_id: string | null; fecha: string; base_
 type FilaCliente = { id: string; nombre: string; estado: string; fecha_primer_pedido: string | null; comercial_id: string | null };
 type FilaArticulo = { id: string; familia: string | null };
 type FilaLinea = { factura_id: string; articulo_id: string | null };
-type FilaPedido = { cliente_id: string | null; fecha_entrada: string };
+type FilaPedido = { cliente_id: string | null; fecha_entrada: string; estado: string | null };
 
 type FilaActividad = {
   cliente_id: string;
@@ -107,7 +107,7 @@ async function calcularClientes(codigoEmpresa: string, anio: number, filtros?: F
     todasLasFilas<FilaPedido>((desde) => {
       let q = supabase
         .from('pedidos')
-        .select('cliente_id, fecha_entrada')
+        .select('cliente_id, fecha_entrada, estado')
         .eq('empresa_id', empresa.id)
         .gte('fecha_entrada', iso(365));
       if (filtros?.cliente) q = q.eq('cliente_id', filtros.cliente);
@@ -194,9 +194,11 @@ async function calcularClientes(codigoEmpresa: string, anio: number, filtros?: F
   const nombreCliente = new Map(clientes.map((c) => [c.id, c.nombre]));
   const comercialDeCliente = new Map(clientes.map((c) => [c.id, c.comercial_id]));
 
-  const activos12m = new Set(pedidos.map((p) => p.cliente_id).filter((x): x is string => Boolean(x)));
+  // Un pedido anulado no es actividad: no debe contar como cliente activo.
+  const pedidosValidos = pedidos.filter((p) => p.estado !== 'anulado');
+  const activos12m = new Set(pedidosValidos.map((p) => p.cliente_id).filter((x): x is string => Boolean(x)));
   const ultimoPedido = new Map<string, string>();
-  for (const p of pedidos) {
+  for (const p of pedidosValidos) {
     if (!p.cliente_id) continue;
     const prev = ultimoPedido.get(p.cliente_id);
     if (!prev || p.fecha_entrada > prev) ultimoPedido.set(p.cliente_id, p.fecha_entrada);
@@ -469,7 +471,8 @@ async function calcularClientes(codigoEmpresa: string, anio: number, filtros?: F
   return {
     empresa,
     anio,
-    netaTotal: tabla.reduce((s, c) => s + c.neta, 0),
+    // `tabla` va recortada al top 15: el total se calcula sobre todos los clientes.
+    netaTotal: [...porCliente.values()].reduce((s, c) => s + c.neta, 0),
     activos: activos.size,
     activosPrevio: activosPrevio.size,
     activos12m: activos12m.size,
