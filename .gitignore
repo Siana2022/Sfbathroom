@@ -10,3 +10,6 @@ ingesta/**/.env
 ingesta/**/logs/
 
 .DS_Store
+
+# Caché local de npm
+.npm-cache/
