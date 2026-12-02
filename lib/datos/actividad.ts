@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { getPresupuesto } from '@/lib/datos/presupuesto';
 import { getEmpresaPorCodigo } from '@/lib/datos/facturacion';
 import { getConfiguracionUmbrales } from '@/lib/datos/configuracion';
 import { getRol, puedeVerMargenes } from '@/lib/datos/role';
@@ -114,7 +115,7 @@ export async function getActividad(codigoEmpresa: string, anio: number, filtros?
         .lte('fecha_entrada', `${anio}-12-31`)
         .range(desde, desde + TAMANO_PAGINA - 1)
     ),
-    supabase.from('presupuesto').select('comercial_id, importe').eq('empresa_id', empresa.id).eq('ejercicio', anio),
+    getPresupuesto(supabase, empresa.id, anio).then((data) => ({ data })),
     getConfiguracionUmbrales(),
     todasLasFilas<FilaArticulo>((desde) =>
       supabase

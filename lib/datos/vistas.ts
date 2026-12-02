@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { getPresupuesto } from '@/lib/datos/presupuesto';
 import { getEmpresaPorCodigo } from '@/lib/datos/facturacion';
 import { filtrarPorIds, getFacturaIdsFiltradas, type Filtros } from '@/lib/datos/filtros';
 import { netaDeDocumento } from '@/lib/datos/neta';
@@ -96,15 +97,12 @@ export async function getVistasTemporales(codigoEmpresa: string, anio: number, f
   if (filtros?.marca || filtros?.familia) {
     // el presupuesto no desglosa por marca
   } else {
-    let pq = supabase
-      .from('presupuesto')
-      .select('importe')
-      .eq('empresa_id', empresa.id)
-      .eq('ejercicio', anio);
-    if (filtros?.cliente) pq = pq.eq('cliente_id', filtros.cliente);
-    if (filtros?.comercial) pq = pq.eq('comercial_id', filtros.comercial);
-    const { data: presupuestoRaw } = await pq;
-    for (const p of presupuestoRaw ?? []) presupuesto += Number((p as { importe: number }).importe ?? 0);
+    const presupuestoFilas = await getPresupuesto(supabase, empresa.id, anio);
+    for (const p of presupuestoFilas) {
+      if (filtros?.cliente && p.cliente_id !== filtros.cliente) continue;
+      if (filtros?.comercial && p.comercial_id !== filtros.comercial) continue;
+      presupuesto += Number(p.importe ?? 0);
+    }
   }
 
   return {
