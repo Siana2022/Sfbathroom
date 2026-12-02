@@ -154,3 +154,49 @@ export async function getMiDia(codigoEmpresa: string, anio: number): Promise<MiD
     pendencias,
   };
 }
+
+export type MiDiaPorEmpresa = MiDia & { empresa: { codigo: string; nombre: string } };
+
+export type MiDiaGlobal = {
+  comercial: { nombre: string | null };
+  anio: number;
+  clientesCargo: number;
+  neta: number;
+  facturas: number;
+  ticketMedio: number;
+  objetivo: number;
+  cumplimiento: number | null;
+  empresas: MiDiaPorEmpresa[];
+};
+
+/**
+ * "Mi día" con la cartera de las tres empresas. Devuelve null si el usuario no es
+ * comercial (o no tiene cartera en ninguna).
+ */
+export async function getMiDiaTodas(anio: number): Promise<MiDiaGlobal | null> {
+  const { EMPRESAS } = await import('@/lib/empresas');
+  const partes = await Promise.all(
+    EMPRESAS.map(async (e) => {
+      const d = await getMiDia(e.codigo, anio);
+      return d ? { ...d, empresa: { codigo: e.codigo as string, nombre: e.nombre as string } } : null;
+    }),
+  );
+  const empresas = partes.filter((p): p is MiDiaPorEmpresa => p !== null);
+  if (empresas.length === 0) return null;
+
+  const neta = empresas.reduce((s, e) => s + e.neta, 0);
+  const facturas = empresas.reduce((s, e) => s + e.facturas, 0);
+  const objetivo = empresas.reduce((s, e) => s + e.objetivo, 0);
+
+  return {
+    comercial: { nombre: empresas.find((e) => e.comercial.nombre)?.comercial.nombre ?? null },
+    anio,
+    clientesCargo: empresas.reduce((s, e) => s + e.clientesCargo, 0),
+    neta,
+    facturas,
+    ticketMedio: facturas > 0 ? neta / facturas : 0,
+    objetivo,
+    cumplimiento: objetivo > 0 ? (neta / objetivo) * 100 : null,
+    empresas,
+  };
+}

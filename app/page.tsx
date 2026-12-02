@@ -4,9 +4,9 @@ import { createClient } from '@/lib/supabase/server';
 import { bloques } from '@/lib/bloques';
 import { getFacturacion, getEmpresaPorCodigo } from '@/lib/datos/facturacion';
 import { getKpisPersonalizadosVistos } from '@/lib/datos/kpisVisibles';
-import { getMiDia } from '@/lib/datos/miDia';
-import { getAgendaResumen } from '@/lib/datos/agenda';
-import { getAlertasComercial } from '@/lib/datos/alertasComercial';
+import { getMiDiaTodas } from '@/lib/datos/miDia';
+import { getAgendaTodas } from '@/lib/datos/agenda';
+import { getAlertasComercialTodas } from '@/lib/datos/alertasComercial';
 import AlertasPanel from '@/components/AlertasPanel';
 import { memo, memoDiario } from '@/lib/perf/memo';
 import { decimal, eur, numero, pct } from '@/lib/formato';
@@ -14,6 +14,7 @@ import { FORMATOS } from '@/lib/datos/kpisCatalogo';
 import Kpi from '@/components/Kpi';
 import GraficoBarras, { type Barra } from '@/components/GraficoBarras';
 import { ANIO_ACTUAL } from '@/lib/ejercicio';
+import { getUsuario } from '@/lib/datos/role';
 
 
 const ANIO = ANIO_ACTUAL;
@@ -41,20 +42,42 @@ async function getRolUsuario() {
 
 export default async function Home() {
   const empresa = cookies().get('sfb_empresa')?.value ?? 'SF';
-  const [{ rol, uid }, mix] = await Promise.all([getRolUsuario(), getMiDia(empresa, ANIO)]);
+  const [{ rol, uid }, mix] = await Promise.all([getRolUsuario(), getMiDiaTodas(ANIO)]);
 
   if (rol === 'comercial' && mix) {
-    const [agenda, alertas] = await Promise.all([getAgendaResumen(empresa), getAlertasComercial(empresa)]);
+    const [agenda, alertas, perfil] = await Promise.all([getAgendaTodas(), getAlertasComercialTodas(), getUsuario()]);
+    const hoy = new Date().toISOString().slice(0, 10);
+
+    const proximas = agenda.eventos
+      .filter((e) => !e.completada && e.fecha >= hoy)
+      .sort((a, b) => (a.fecha + (a.hora ?? '')).localeCompare(b.fecha + (b.hora ?? '')))
+      .slice(0, 8);
+    const atrasadas = agenda.eventos
+      .filter((e) => e.estado === 'programada' && e.fecha < hoy)
+      .sort((a, b) => a.fecha.localeCompare(b.fecha));
+
+    const enRiesgo = mix.empresas
+      .flatMap((e) => e.enRiesgo.map((c) => ({ ...c, empresa: e.empresa.codigo })))
+      .sort((a, b) => b.diasSin - a.diasSin)
+      .slice(0, 10);
+    const pendientes = mix.empresas
+      .flatMap((e) => e.pendencias.map((c) => ({ ...c, empresa: e.empresa.codigo })))
+      .slice(0, 10);
+    const ultimas = mix.empresas
+      .flatMap((e) => e.ultimas.map((c) => ({ ...c, empresa: e.empresa.codigo })))
+      .sort((a, b) => b.fecha.localeCompare(a.fecha))
+      .slice(0, 10);
+
     return (
       <div>
         <p className="breadcrumb">Cuadro mando comercial · Mi día</p>
         <h1>Mi día · {mix.comercial.nombre ?? 'Comercial'}</h1>
         <p style={{ color: 'var(--muted)', maxWidth: 760 }}>
-          {mix.clientesCargo} clientes de tu cartera. Ejercicio {mix.anio}.
+          {mix.clientesCargo} clientes de tu cartera en las tres empresas. Ejercicio {mix.anio}.
         </p>
 
         <ul className="grid-kpis">
-          <Kpi etiqueta={`Facturación neta ${mix.anio}`} valor={eur(mix.neta)} nota="de tu cartera" />
+          <Kpi etiqueta={`Facturación neta ${mix.anio}`} valor={eur(mix.neta)} nota="suma de SF, FUX y DOT" />
           <Kpi etiqueta="Facturas" valor={numero(mix.facturas)} nota="de tus clientes" />
           <Kpi etiqueta="Ticket medio" valor={eur(mix.ticketMedio)} nota="en tu cartera" />
           <Kpi
@@ -62,16 +85,40 @@ export default async function Home() {
             valor={mix.objetivo > 0 ? eur(mix.objetivo) : '—'}
             nota={mix.cumplimiento === null ? 'sin objetivo asignado' : `${decimal(mix.cumplimiento)} % cumplido`}
           />
-          <Kpi
-            etiqueta="Posición en el ranking"
-            valor={mix.ranking ? `${mix.ranking.posicion}º` : '—'}
-            nota={mix.ranking ? `de ${mix.ranking.total} comerciales` : 'sin datos'}
-          />
+          <Kpi etiqueta="Reuniones atrasadas" valor={numero(atrasadas.length)} nota="pendientes de cerrar" />
         </ul>
 
         <div className="card">
+          <h2>Por empresa</h2>
+          <table className="tabla">
+            <thead>
+              <tr>
+                <th>Empresa</th>
+                <th className="td-num">Clientes</th>
+                <th className="td-num">Facturación</th>
+                <th className="td-num">Objetivo</th>
+                <th className="td-num">Cumplimiento</th>
+                <th className="td-num">Ranking</th>
+              </tr>
+            </thead>
+            <tbody>
+              {mix.empresas.map((e) => (
+                <tr key={e.empresa.codigo}>
+                  <td><span className="badge">{e.empresa.codigo}</span> {e.empresa.nombre}</td>
+                  <td className="td-num">{numero(e.clientesCargo)}</td>
+                  <td className="td-num">{eur(e.neta)}</td>
+                  <td className="td-num">{e.objetivo > 0 ? eur(e.objetivo) : '—'}</td>
+                  <td className="td-num">{e.cumplimiento === null ? '—' : `${decimal(e.cumplimiento)} %`}</td>
+                  <td className="td-num">{e.ranking ? `${e.ranking.posicion}º de ${e.ranking.total}` : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="card">
           <h2>Mis alertas</h2>
-          <AlertasPanel alertas={alertas.alertas} empresaId={alertas.empresaId} comercialId={alertas.comercialId} />
+          <AlertasPanel alertas={alertas.alertas} empresaId="" comercialId={perfil?.comercialId ?? null} />
         </div>
 
         <div className="card">
@@ -79,13 +126,13 @@ export default async function Home() {
             <h2 style={{ margin: 0 }}>Próximas reuniones</h2>
             <Link href="/agenda#nueva" className="boton">Agendar reunión</Link>
           </div>
-          {agenda.proximas.length === 0 ? (
+          {proximas.length === 0 ? (
             <p style={{ color: 'var(--muted)' }}>Sin reuniones próximas.</p>
           ) : (
             <ul style={{ margin: 0, paddingLeft: 18 }}>
-              {agenda.proximas.map((e) => (
+              {proximas.map((e) => (
                 <li key={e.id} style={{ marginBottom: 5 }}>
-                  {e.fecha} {e.hora ? `· ${e.hora.slice(0, 5)}` : ''} ·{' '}
+                  <span className="badge">{e.empresaCodigo}</span> {e.fecha} {e.hora ? `· ${e.hora.slice(0, 5)}` : ''} ·{' '}
                   <Link href={`/agenda/${e.id}`} className="enlace">{e.asunto}</Link>
                   {e.clienteNombre ? ` · ${e.clienteNombre}` : ''}
                 </li>
@@ -97,15 +144,15 @@ export default async function Home() {
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <h2 style={{ margin: 0 }}>Reuniones vencidas</h2>
-            <Link href="/agenda#nueva" className="boton">Agendar reunión</Link>
           </div>
-          {agenda.atrasadas.length === 0 ? (
+          {atrasadas.length === 0 ? (
             <p style={{ color: 'var(--muted)' }}>Ninguna reunión atrasada.</p>
           ) : (
             <ul style={{ margin: 0, paddingLeft: 18 }}>
-              {agenda.atrasadas.map((e) => (
+              {atrasadas.map((e) => (
                 <li key={e.id} style={{ marginBottom: 5, color: 'var(--rojo)' }}>
-                  {e.fecha} · <Link href={`/agenda/${e.id}`} className="enlace">{e.asunto}</Link>
+                  <span className="badge">{e.empresaCodigo}</span> {e.fecha} ·{' '}
+                  <Link href={`/agenda/${e.id}`} className="enlace">{e.asunto}</Link>
                   {e.clienteNombre ? ` · ${e.clienteNombre}` : ''}
                 </li>
               ))}
@@ -115,7 +162,7 @@ export default async function Home() {
 
         <div className="card">
           <h2>Clientes en riesgo de inactividad (&gt; 60 días)</h2>
-          {mix.enRiesgo.length === 0 ? (
+          {enRiesgo.length === 0 ? (
             <p style={{ color: 'var(--muted)' }}>Todos tus clientes han comprado en los últimos 60 días.</p>
           ) : (
             <table className="tabla">
@@ -127,9 +174,12 @@ export default async function Home() {
                 </tr>
               </thead>
               <tbody>
-                {mix.enRiesgo.slice(0, 8).map((c) => (
-                  <tr key={c.id}>
-                    <td><Link href={`/clientes/${c.id}`} className="enlace">{c.nombre}</Link></td>
+                {enRiesgo.map((c) => (
+                  <tr key={`${c.empresa}-${c.id}`}>
+                    <td>
+                      <span className="badge">{c.empresa}</span>{' '}
+                      <Link href={`/clientes/${c.id}`} className="enlace">{c.nombre}</Link>
+                    </td>
                     <td className="td-num">{c.diasSin >= 999 ? '—' : numero(c.diasSin)}</td>
                     <td>{c.ultimaFactura}</td>
                   </tr>
@@ -141,8 +191,8 @@ export default async function Home() {
 
         <div className="card">
           <h2>Pendientes de tu cartera</h2>
-          {mix.pendencias.length === 0 ? (
-            <p style={{ color: 'var(--muted)' }}>Sin pedidos captados/aceptados sin servir.</p>
+          {pendientes.length === 0 ? (
+            <p style={{ color: 'var(--muted)' }}>Sin pedidos pendientes de servir.</p>
           ) : (
             <table className="tabla">
               <thead>
@@ -154,9 +204,9 @@ export default async function Home() {
                 </tr>
               </thead>
               <tbody>
-                {mix.pendencias.map((p) => (
-                  <tr key={p.id}>
-                    <td>{p.numero}</td>
+                {pendientes.map((p) => (
+                  <tr key={`${p.empresa}-${p.id}`}>
+                    <td><span className="badge">{p.empresa}</span> {p.numero}</td>
                     <td>{p.cliente}</td>
                     <td>{p.fecha}</td>
                     <td className="td-num">{eur(p.importe)}</td>
@@ -169,7 +219,7 @@ export default async function Home() {
 
         <div className="card">
           <h2>Últimas compras</h2>
-          {mix.ultimas.length === 0 ? (
+          {ultimas.length === 0 ? (
             <p style={{ color: 'var(--muted)' }}>Sin facturas registradas.</p>
           ) : (
             <table className="tabla">
@@ -181,10 +231,10 @@ export default async function Home() {
                 </tr>
               </thead>
               <tbody>
-                {mix.ultimas.map((u) => (
-                  <tr key={u.id}>
+                {ultimas.map((u) => (
+                  <tr key={`${u.empresa}-${u.id}`}>
                     <td>{u.fecha}</td>
-                    <td>{u.nombre}</td>
+                    <td><span className="badge">{u.empresa}</span> {u.nombre}</td>
                     <td className="td-num">{eur(u.importe)}</td>
                   </tr>
                 ))}
