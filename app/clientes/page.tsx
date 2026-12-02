@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import Link from 'next/link';
-import { getClientes, getClientesFusionados } from '@/lib/datos/clientes';
+import { getClientes, getClientesFusionados, getClientesParaSelector } from '@/lib/datos/clientes';
 import { parseFiltros, getOpcionesFiltros, type SearchParams } from '@/lib/datos/filtros';
 import { decimal, eur, numero } from '@/lib/formato';
 import KpisClientes from '@/components/KpisClientes';
@@ -10,7 +10,7 @@ import { ANIO_ACTUAL } from '@/lib/ejercicio';
 import { getUsuario } from '@/lib/datos/role';
 import { EMPRESAS } from '@/lib/empresas';
 import MotivoCliente from '@/components/MotivoCliente';
-import BuscadorClientes from '@/components/BuscadorClientes';
+import SelectorClienteUrl from '@/components/SelectorClienteUrl';
 import { proyeccionAnual } from '@/lib/proyeccion';
 
 
@@ -74,7 +74,10 @@ export default async function ClientesPage({ searchParams }: { searchParams: Sea
   // puede acotar a una con las pestañas, sin tocar el selector de la cabecera.
   const fusionado = esComercial && !empresaParam;
   if (fusionado) {
-    const f = await getClientesFusionados(ANIO, filtros);
+    const [f, opcionesClientes] = await Promise.all([
+      getClientesFusionados(ANIO, filtros),
+      getClientesParaSelector(EMPRESAS.map((e) => e.codigo)),
+    ]);
     return (
       <div>
         <p className="breadcrumb">Cuadro mando comercial · Bloque 6</p>
@@ -86,7 +89,7 @@ export default async function ClientesPage({ searchParams }: { searchParams: Sea
 
         <ChipsEmpresa actual={null} searchParams={searchParams} />
 
-        <BuscadorClientes q={filtros.q} />
+        <SelectorClienteUrl opciones={opcionesClientes} valor={filtros.cliente} />
 
         <KpisClientes
           anio={f.anio}
@@ -173,8 +176,6 @@ export default async function ClientesPage({ searchParams }: { searchParams: Sea
       </p>
 
       {esComercial ? <ChipsEmpresa actual={empresa} searchParams={searchParams} /> : null}
-
-      <BuscadorClientes q={filtros.q} empresa={empresaParam} />
 
       <Filtros opciones={opciones} />
 
