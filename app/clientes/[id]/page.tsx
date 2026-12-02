@@ -299,6 +299,16 @@ export default async function FichaClientePage({ params }: { params: { id: strin
           Tarifa asignada: <strong>{d.cliente.tarifaCodigo ?? '—'}</strong>
           {d.cliente.formaPago ? <> · Forma de pago: <strong>{d.cliente.formaPago}</strong></> : null}
         </p>
+        {(() => {
+          const descuentos = [d.cliente.descuento1, d.cliente.descuento2, d.cliente.descuento3, d.cliente.descuento4]
+            .filter((v): v is number => v !== null && v > 0);
+          if (descuentos.length === 0) return null;
+          return (
+            <p style={{ marginTop: 0 }}>
+              Descuentos por defecto: <strong>{descuentos.map((v) => `${decimal(v)} %`).join(' · ')}</strong>
+            </p>
+          );
+        })()}
         {precios.length === 0 ? (
           <p style={{ color: 'var(--muted)' }}>Sin precios especiales para este cliente.</p>
         ) : (
