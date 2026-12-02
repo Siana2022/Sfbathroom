@@ -10,6 +10,7 @@ import { ANIO_ACTUAL } from '@/lib/ejercicio';
 import { getUsuario } from '@/lib/datos/role';
 import { EMPRESAS } from '@/lib/empresas';
 import MotivoCliente from '@/components/MotivoCliente';
+import BuscadorClientes from '@/components/BuscadorClientes';
 import { proyeccionAnual } from '@/lib/proyeccion';
 
 
@@ -85,6 +86,8 @@ export default async function ClientesPage({ searchParams }: { searchParams: Sea
 
         <ChipsEmpresa actual={null} searchParams={searchParams} />
 
+        <BuscadorClientes q={filtros.q} />
+
         <KpisClientes
           anio={f.anio}
           netaTotal={f.netaTotal}
@@ -116,7 +119,9 @@ export default async function ClientesPage({ searchParams }: { searchParams: Sea
             />
           </div>
           {f.tabla.length === 0 ? (
-            <p style={{ color: 'var(--muted)' }}>Sin facturación en el ejercicio.</p>
+            <p style={{ color: 'var(--muted)' }}>
+              {filtros.q ? `Ningún cliente coincide con «${filtros.q}».` : 'Sin facturación en el ejercicio.'}
+            </p>
           ) : (
             <table className="tabla">
               <thead>
@@ -169,6 +174,8 @@ export default async function ClientesPage({ searchParams }: { searchParams: Sea
 
       {esComercial ? <ChipsEmpresa actual={empresa} searchParams={searchParams} /> : null}
 
+      <BuscadorClientes q={filtros.q} empresa={empresaParam} />
+
       <Filtros opciones={opciones} />
 
       <KpisClientes
@@ -187,7 +194,9 @@ export default async function ClientesPage({ searchParams }: { searchParams: Sea
       <div className="card">
         <h2>Clientes por facturación {d.anio}</h2>
         {d.tabla.length === 0 ? (
-          <p style={{ color: 'var(--muted)' }}>Sin facturación en el ejercicio.</p>
+          <p style={{ color: 'var(--muted)' }}>
+            {filtros.q ? `Ningún cliente coincide con «${filtros.q}».` : 'Sin facturación en el ejercicio.'}
+          </p>
         ) : (
           <table className="tabla">
             <thead>
