@@ -288,3 +288,16 @@ ningún campo de notas u observaciones**. Hoy las únicas notas que llegan son l
 las internas (`clientes_notas`) se escriben en la app. Si A3ERP tiene observaciones de
 cliente, hay que añadirlas al mapeo y decidir si van como campo del cliente o como
 `interacciones` tipo nota.
+
+## 11. Visitas de A3ERP (`REPVISITAS`) — sin datos (2 dic 2026)
+
+Se comprobó la tabla en las tres bases con `ingesta/a3erp/diag-visitas.mjs`: existe y tiene
+las columnas esperadas (`CODCLI`, `CODREP`, `FECHA`, `INICIO`, `FIN`, `NOTA`,
+`OBSERVACIONES`, `TIEMPO`, `FINALIZADA`), pero **0 filas en SF, FUX y DOT**.
+
+El cliente no usa el módulo de visitas del ERP. No hay nada que importar al timeline, así que
+el punto queda **cerrado hasta que empiecen a usarlo**. Si algún día lo usan, el mapeo es
+directo: `CODCLI` → cliente, `CODREP` → comercial, `FECHA` + `NOTA`/`OBSERVACIONES` → nota.
+
+Alternativa si se quieren ver visitas: importar los `Events` de Zoho (hay muy pocos) como
+reuniones en la agenda.
