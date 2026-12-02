@@ -79,7 +79,11 @@ export default async function PedidosPage() {
       </p>
 
       <ul className="grid-kpis">
-        <Kpi etiqueta="Cartera pendiente" valor={eur(d.importePendiente)} nota={`${numero(d.pendientes.length)} pedidos`} />
+        <Kpi
+          etiqueta="Cartera pendiente"
+          valor={eur(d.importePendiente)}
+          nota={`${numero(d.pendientes.length + d.programados.length + d.fueraPlazo.length)} pedidos`}
+        />
         <Kpi etiqueta="Con fecha programada" valor={eur(d.importeProgramado)} nota={`${numero(d.programados.length)} pedidos`} />
         <Kpi
           etiqueta="Fuera de plazo"
