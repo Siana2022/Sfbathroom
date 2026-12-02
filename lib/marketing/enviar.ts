@@ -175,6 +175,9 @@ export async function enviarCampana(opciones: {
   let enviados = 0;
   let fallidos = 0;
 
+  // Si el proveedor revienta a mitad, la campaña se quedaba en 'enviando' para
+  // siempre y el cron no la volvía a coger.
+  try {
   for (let i = 0; i < emails.length; i += LOTE) {
     const trozo = emails.slice(i, i + LOTE);
 
@@ -262,4 +265,12 @@ export async function enviarCampana(opciones: {
     .eq('id', c.id);
 
   return { ok: true, enviados, fallidos };
+  } catch (err) {
+    const mensaje = (err as Error)?.message ?? 'Error inesperado al enviar.';
+    await admin
+      .from('campanas_email')
+      .update({ estado: 'error', enviados, fallidos })
+      .eq('id', c.id);
+    return { ok: false, enviados, fallidos, error: mensaje };
+  }
 }
