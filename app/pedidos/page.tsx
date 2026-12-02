@@ -1,6 +1,10 @@
 import { cookies } from 'next/headers';
 import { getUsuario } from '@/lib/datos/role';
 import { getPedidosPanel, getPedidosPanelFusionado, type PedidoOperativo } from '@/lib/datos/pedidosPanel';
+import { getClientesParaSelector } from '@/lib/datos/clientes';
+import SelectorClienteUrl from '@/components/SelectorClienteUrl';
+import { EMPRESAS } from '@/lib/empresas';
+import type { SearchParams } from '@/lib/datos/filtros';
 import { eur, fecha, numero } from '@/lib/formato';
 import Kpi from '@/components/Kpi';
 import ObservacionPedido from '@/components/ObservacionPedido';
@@ -30,12 +34,18 @@ function Vacio({ children }: { children: string }) {
   return <p style={{ color: 'var(--muted)' }}>{children}</p>;
 }
 
-export default async function PedidosPage() {
+export default async function PedidosPage({ searchParams }: { searchParams: SearchParams }) {
   const usuario = await getUsuario();
   const esComercial = usuario?.rol === 'comercial';
-  const d = esComercial
-    ? await getPedidosPanelFusionado(ANIO)
-    : await getPedidosPanel(cookies().get('sfb_empresa')?.value ?? 'SF', ANIO);
+  const clienteId = typeof searchParams?.cliente === 'string' ? searchParams.cliente : undefined;
+  const empresaCookie = cookies().get('sfb_empresa')?.value ?? 'SF';
+
+  const [d, opcionesClientes] = await Promise.all([
+    esComercial
+      ? getPedidosPanelFusionado(ANIO, { cliente: clienteId })
+      : getPedidosPanel(empresaCookie, ANIO, { cliente: clienteId }),
+    getClientesParaSelector(esComercial ? EMPRESAS.map((e) => e.codigo) : [empresaCookie]),
+  ]);
 
   const conEmpresa = esComercial && d.pendientes.some((p) => p.empresa);
 
@@ -77,6 +87,8 @@ export default async function PedidosPage() {
         Todo lo que está pendiente de servir de {d.empresa.nombre}: lo que aún no tiene fecha, lo que
         está programado y lo que ya va fuera de plazo.
       </p>
+
+      <SelectorClienteUrl opciones={opcionesClientes} valor={clienteId} />
 
       <ul className="grid-kpis">
         <Kpi
