@@ -143,8 +143,8 @@ export async function getConcentracion(codigoEmpresa: string, anio: number, filt
 
   if (filas.length) {
     for (const l of lineasRaw) {
-      const sign = tipoPorFactura.get(l.factura_id) === 'abono' ? -1 : 1;
-      const importe = sign * Number(l.importe ?? 0);
+      // Signo ya incluido en la línea (abonos negativos).
+      const importe = Number(l.importe ?? 0);
       if (importe === 0) continue;
       if (l.articulo_id) {
         const a = articuloPorId.get(l.articulo_id);
