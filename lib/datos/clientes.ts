@@ -102,7 +102,7 @@ async function calcularClientes(codigoEmpresa: string, anio: number, filtros?: F
   const sinFiltros = !filtros || !hayFiltros(filtros);
 
   // Todo lo independiente sale en paralelo: cada ida y vuelta cuesta 150-300 ms.
-  const [facturasRpc, pedidos, clientes, comercialesRes, actividadRes, margenRes, familiasRaw] = await Promise.all([
+  const [facturasRpc, pedidosRaw, clientesRaw, comercialesRes, actividadRes, margenRes, familiasRaw] = await Promise.all([
     sinFiltros ? ventasFacturasRangoRpc(supabase, codigoEmpresa, iso(730), `${anio}-12-31`) : Promise.resolve(null),
     todasLasFilas<FilaPedido>((desde) => {
       let q = supabase
@@ -158,6 +158,18 @@ async function calcularClientes(codigoEmpresa: string, anio: number, filtros?: F
     facturas = filtrarPorIds(filas, idsFiltrados);
   }
 
+  // Búsqueda por nombre: acota TODA la página (KPIs, listas, semáforo y matriz)
+  // al conjunto de clientes que coinciden. Todo lo demás deriva de estos cuatro.
+  const busqueda = (filtros?.q ?? '').trim().toLowerCase();
+  const idsBusqueda = busqueda
+    ? new Set((clientesRaw as FilaCliente[]).filter((c) => (c.nombre ?? '').toLowerCase().includes(busqueda)).map((c) => c.id))
+    : null;
+  const incluye = (id: string | null | undefined): boolean => !idsBusqueda || (Boolean(id) && idsBusqueda.has(id as string));
+
+  const clientes = (clientesRaw as FilaCliente[]).filter((c) => incluye(c.id));
+  const pedidos = (pedidosRaw as FilaPedido[]).filter((p) => incluye(p.cliente_id));
+  if (idsBusqueda) facturas = facturas.filter((f) => incluye(f.cliente_id));
+
   const activos = new Set<string>();
   const activosPrevio = new Set<string>();
   const porCliente = new Map<string, { neta: number; facturas: number }>();
@@ -211,7 +223,8 @@ async function calcularClientes(codigoEmpresa: string, anio: number, filtros?: F
 
   // Actividad agregada en SQL: primera/última factura y facturación por ejercicio.
   const actividadRaw = actividadRes.data;
-  const actividad = Array.isArray(actividadRaw) ? (actividadRaw as FilaActividad[]) : null;
+  const actividadTodos = Array.isArray(actividadRaw) ? (actividadRaw as FilaActividad[]) : null;
+  const actividad = actividadTodos ? actividadTodos.filter((a) => incluye(a.cliente_id)) : null;
 
   const margenRaw = margenRes.data;
   const costePorCliente = new Map<string, number>();
