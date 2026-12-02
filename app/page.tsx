@@ -5,16 +5,14 @@ import { bloques } from '@/lib/bloques';
 import { getFacturacion, getEmpresaPorCodigo } from '@/lib/datos/facturacion';
 import { getKpisPersonalizadosVistos } from '@/lib/datos/kpisVisibles';
 import { getMiDiaTodas } from '@/lib/datos/miDia';
-import { getAgendaTodas } from '@/lib/datos/agenda';
-import { getAlertasComercialTodas } from '@/lib/datos/alertasComercial';
-import AlertasPanel from '@/components/AlertasPanel';
+import { getMiDiaHoy } from '@/lib/datos/miDiaHoy';
+import HechoBoton from '@/components/HechoBoton';
 import { memo, memoDiario } from '@/lib/perf/memo';
 import { decimal, eur, numero, pct } from '@/lib/formato';
 import { FORMATOS } from '@/lib/datos/kpisCatalogo';
 import Kpi from '@/components/Kpi';
 import GraficoBarras, { type Barra } from '@/components/GraficoBarras';
 import { ANIO_ACTUAL } from '@/lib/ejercicio';
-import { getUsuario } from '@/lib/datos/role';
 
 
 const ANIO = ANIO_ACTUAL;
@@ -44,215 +42,158 @@ export default async function Home() {
   const empresa = cookies().get('sfb_empresa')?.value ?? 'SF';
   const [{ rol, uid }, mix] = await Promise.all([getRolUsuario(), getMiDiaTodas(ANIO)]);
 
-  if (rol === 'comercial' && mix) {
-    const [agenda, alertas, perfil] = await Promise.all([getAgendaTodas(), getAlertasComercialTodas(), getUsuario()]);
-    const hoy = new Date().toISOString().slice(0, 10);
+  if (rol === 'comercial') {
+    const [dia, mix] = await Promise.all([getMiDiaHoy(), getMiDiaTodas(ANIO)]);
+    if (dia) {
+      const total = dia.pendientes.length + dia.hechos.length;
+      const avance = total > 0 ? (dia.hechos.length / total) * 100 : 0;
+      const fechaLarga = new Date(`${dia.fecha}T12:00:00`).toLocaleDateString('es-ES', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+      });
 
-    const proximas = agenda.eventos
-      .filter((e) => !e.completada && e.fecha >= hoy)
-      .sort((a, b) => (a.fecha + (a.hora ?? '')).localeCompare(b.fecha + (b.hora ?? '')))
-      .slice(0, 8);
-    const atrasadas = agenda.eventos
-      .filter((e) => e.estado === 'programada' && e.fecha < hoy)
-      .sort((a, b) => a.fecha.localeCompare(b.fecha));
+      const fila = (i: (typeof dia.pendientes)[number], hecho: boolean) => (
+        <tr key={`${i.tipo}-${i.id}`}>
+          <td>{i.hora ? i.hora.slice(0, 5) : '—'}</td>
+          <td>{i.empresa ? <span className="badge">{i.empresa}</span> : '—'}</td>
+          <td>
+            {i.clienteId ? (
+              <Link href={`/clientes/${i.clienteId}`} className="enlace">{i.cliente ?? '—'}</Link>
+            ) : (
+              i.cliente ?? '—'
+            )}
+          </td>
+          <td>
+            <strong>{i.titulo}</strong>
+            {i.detalle ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>{i.detalle}</div> : null}
+          </td>
+          <td className="td-num">{i.importe === null ? '' : eur(i.importe)}</td>
+          <td>
+            {hecho ? (
+              <span className="badge listo">hecho</span>
+            ) : i.tipo === 'pedido' ? (
+              <Link href="/pedidos" className="enlace">Ver pedido</Link>
+            ) : (
+              <HechoBoton tipo={i.tipo} id={i.id} />
+            )}
+          </td>
+        </tr>
+      );
 
-    const enRiesgo = mix.empresas
-      .flatMap((e) => e.enRiesgo.map((c) => ({ ...c, empresa: e.empresa.codigo })))
-      .sort((a, b) => b.diasSin - a.diasSin)
-      .slice(0, 10);
-    const pendientes = mix.empresas
-      .flatMap((e) => e.pendencias.map((c) => ({ ...c, empresa: e.empresa.codigo })))
-      .slice(0, 10);
-    const ultimas = mix.empresas
-      .flatMap((e) => e.ultimas.map((c) => ({ ...c, empresa: e.empresa.codigo })))
-      .sort((a, b) => b.fecha.localeCompare(a.fecha))
-      .slice(0, 10);
+      return (
+        <div>
+          <p className="breadcrumb">Mi día</p>
+          <h1>Mi día · {dia.comercial ?? 'Comercial'}</h1>
+          <p style={{ color: 'var(--muted)', maxWidth: 760, textTransform: 'capitalize' }}>{fechaLarga}</p>
 
-    return (
-      <div>
-        <p className="breadcrumb">Cuadro mando comercial · Mi día</p>
-        <h1>Mi día · {mix.comercial.nombre ?? 'Comercial'}</h1>
-        <p style={{ color: 'var(--muted)', maxWidth: 760 }}>
-          {mix.clientesCargo} clientes de tu cartera en las tres empresas. Ejercicio {mix.anio}.
-        </p>
+          <ul className="grid-kpis">
+            <Kpi etiqueta="Pendiente para hoy" valor={numero(dia.pendientes.length)} nota="reuniones, avisos y entregas" />
+            <Kpi
+              etiqueta="Hecho hoy"
+              valor={numero(dia.hechos.length)}
+              nota={total > 0 ? `${decimal(avance)} % del día` : 'nada todavía'}
+            />
+          </ul>
 
-        <ul className="grid-kpis">
-          <Kpi etiqueta={`Facturación neta ${mix.anio}`} valor={eur(mix.neta)} nota="suma de SF, FUX y DOT" />
-          <Kpi etiqueta="Facturas" valor={numero(mix.facturas)} nota="de tus clientes" />
-          <Kpi etiqueta="Ticket medio" valor={eur(mix.ticketMedio)} nota="en tu cartera" />
-          <Kpi
-            etiqueta="Objetivo anual"
-            valor={mix.objetivo > 0 ? eur(mix.objetivo) : '—'}
-            nota={mix.cumplimiento === null ? 'sin objetivo asignado' : `${decimal(mix.cumplimiento)} % cumplido`}
-          />
-          <Kpi etiqueta="Reuniones atrasadas" valor={numero(atrasadas.length)} nota="pendientes de cerrar" />
-        </ul>
-
-        <div className="card">
-          <h2>Por empresa</h2>
-          <table className="tabla">
-            <thead>
-              <tr>
-                <th>Empresa</th>
-                <th className="td-num">Clientes</th>
-                <th className="td-num">Facturación</th>
-                <th className="td-num">Objetivo</th>
-                <th className="td-num">Cumplimiento</th>
-                <th className="td-num">Ranking</th>
-              </tr>
-            </thead>
-            <tbody>
-              {mix.empresas.map((e) => (
-                <tr key={e.empresa.codigo}>
-                  <td><span className="badge">{e.empresa.codigo}</span> {e.empresa.nombre}</td>
-                  <td className="td-num">{numero(e.clientesCargo)}</td>
-                  <td className="td-num">{eur(e.neta)}</td>
-                  <td className="td-num">{e.objetivo > 0 ? eur(e.objetivo) : '—'}</td>
-                  <td className="td-num">{e.cumplimiento === null ? '—' : `${decimal(e.cumplimiento)} %`}</td>
-                  <td className="td-num">{e.ranking ? `${e.ranking.posicion}º de ${e.ranking.total}` : '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="card">
-          <h2>Mis alertas</h2>
-          <AlertasPanel alertas={alertas.alertas} empresaId="" comercialId={perfil?.comercialId ?? null} />
-        </div>
-
-        <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h2 style={{ margin: 0 }}>Próximas reuniones</h2>
-            <Link href="/agenda#nueva" className="boton">Agendar reunión</Link>
+          <div className="card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
+              <h2 style={{ marginBottom: 6 }}>Avance del día</h2>
+              <span style={{ fontSize: 13, color: 'var(--muted)' }}>{dia.hechos.length} de {total} hechas</span>
+            </div>
+            <div style={{ height: 10, background: 'var(--border-2)', borderRadius: 999, overflow: 'hidden', maxWidth: 560 }}>
+              <div style={{ height: '100%', width: `${Math.min(100, avance)}%`, background: 'var(--accent)' }} />
+            </div>
           </div>
-          {proximas.length === 0 ? (
-            <p style={{ color: 'var(--muted)' }}>Sin reuniones próximas.</p>
-          ) : (
-            <ul style={{ margin: 0, paddingLeft: 18 }}>
-              {proximas.map((e) => (
-                <li key={e.id} style={{ marginBottom: 5 }}>
-                  <span className="badge">{e.empresaCodigo}</span> {e.fecha} {e.hora ? `· ${e.hora.slice(0, 5)}` : ''} ·{' '}
-                  <Link href={`/agenda/${e.id}`} className="enlace">{e.asunto}</Link>
-                  {e.clienteNombre ? ` · ${e.clienteNombre}` : ''}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
 
-        <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h2 style={{ margin: 0 }}>Reuniones vencidas</h2>
+          <div className="card">
+            <h2>Pendiente para hoy ({dia.pendientes.length})</h2>
+            {dia.pendientes.length === 0 ? (
+              <p style={{ color: 'var(--muted)' }}>No tienes nada pendiente para hoy.</p>
+            ) : (
+              <table className="tabla">
+                <thead>
+                  <tr>
+                    <th>Hora</th>
+                    <th>Empresa</th>
+                    <th>Cliente</th>
+                    <th>Qué</th>
+                    <th className="td-num">Importe</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>{dia.pendientes.map((i) => fila(i, false))}</tbody>
+              </table>
+            )}
           </div>
-          {atrasadas.length === 0 ? (
-            <p style={{ color: 'var(--muted)' }}>Ninguna reunión atrasada.</p>
-          ) : (
-            <ul style={{ margin: 0, paddingLeft: 18 }}>
-              {atrasadas.map((e) => (
-                <li key={e.id} style={{ marginBottom: 5, color: 'var(--rojo)' }}>
-                  <span className="badge">{e.empresaCodigo}</span> {e.fecha} ·{' '}
-                  <Link href={`/agenda/${e.id}`} className="enlace">{e.asunto}</Link>
-                  {e.clienteNombre ? ` · ${e.clienteNombre}` : ''}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
 
-        <div className="card">
-          <h2>Clientes en riesgo de inactividad (&gt; 60 días)</h2>
-          {enRiesgo.length === 0 ? (
-            <p style={{ color: 'var(--muted)' }}>Todos tus clientes han comprado en los últimos 60 días.</p>
-          ) : (
-            <table className="tabla">
-              <thead>
-                <tr>
-                  <th>Cliente</th>
-                  <th className="td-num">Días sin compra</th>
-                  <th>Última compra</th>
-                </tr>
-              </thead>
-              <tbody>
-                {enRiesgo.map((c) => (
-                  <tr key={`${c.empresa}-${c.id}`}>
-                    <td>
-                      <span className="badge">{c.empresa}</span>{' '}
-                      <Link href={`/clientes/${c.id}`} className="enlace">{c.nombre}</Link>
-                    </td>
-                    <td className="td-num">{c.diasSin >= 999 ? '—' : numero(c.diasSin)}</td>
-                    <td>{c.ultimaFactura}</td>
+          <div className="card">
+            <h2>Hecho hoy ({dia.hechos.length})</h2>
+            {dia.hechos.length === 0 ? (
+              <p style={{ color: 'var(--muted)' }}>Todavía no has cerrado nada hoy.</p>
+            ) : (
+              <table className="tabla">
+                <thead>
+                  <tr>
+                    <th>Hora</th>
+                    <th>Empresa</th>
+                    <th>Cliente</th>
+                    <th>Qué</th>
+                    <th className="td-num">Importe</th>
+                    <th></th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
+                </thead>
+                <tbody>{dia.hechos.map((i) => fila(i, true))}</tbody>
+              </table>
+            )}
+          </div>
 
-        <div className="card">
-          <h2>Pendientes de tu cartera</h2>
-          {pendientes.length === 0 ? (
-            <p style={{ color: 'var(--muted)' }}>Sin pedidos pendientes de servir.</p>
-          ) : (
-            <table className="tabla">
-              <thead>
-                <tr>
-                  <th>Pedido</th>
-                  <th>Cliente</th>
-                  <th>Fecha entrada</th>
-                  <th className="td-num">Importe</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pendientes.map((p) => (
-                  <tr key={`${p.empresa}-${p.id}`}>
-                    <td><span className="badge">{p.empresa}</span> {p.numero}</td>
-                    <td>{p.cliente}</td>
-                    <td>{p.fecha}</td>
-                    <td className="td-num">{eur(p.importe)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
+          {mix ? (
+            <details style={{ marginTop: 18 }}>
+              <summary style={{ cursor: 'pointer', color: 'var(--muted)', fontSize: 14, padding: '10px 0' }}>
+                Resumen de cartera: facturación, objetivo y ranking por empresa
+              </summary>
+              <div className="card">
+                <table className="tabla">
+                  <thead>
+                    <tr>
+                      <th>Empresa</th>
+                      <th className="td-num">Clientes</th>
+                      <th className="td-num">Facturación</th>
+                      <th className="td-num">Objetivo</th>
+                      <th className="td-num">Cumplimiento</th>
+                      <th className="td-num">Ranking</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {mix.empresas.map((e) => (
+                      <tr key={e.empresa.codigo}>
+                        <td><span className="badge">{e.empresa.codigo}</span> {e.empresa.nombre}</td>
+                        <td className="td-num">{numero(e.clientesCargo)}</td>
+                        <td className="td-num">{eur(e.neta)}</td>
+                        <td className="td-num">{e.objetivo > 0 ? eur(e.objetivo) : '—'}</td>
+                        <td className="td-num">{e.cumplimiento === null ? '—' : `${decimal(e.cumplimiento)} %`}</td>
+                        <td className="td-num">{e.ranking ? `${e.ranking.posicion}º de ${e.ranking.total}` : '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          ) : null}
 
-        <div className="card">
-          <h2>Últimas compras</h2>
-          {ultimas.length === 0 ? (
-            <p style={{ color: 'var(--muted)' }}>Sin facturas registradas.</p>
-          ) : (
-            <table className="tabla">
-              <thead>
-                <tr>
-                  <th>Fecha</th>
-                  <th>Cliente</th>
-                  <th className="td-num">Importe</th>
-                </tr>
-              </thead>
-              <tbody>
-                {ultimas.map((u) => (
-                  <tr key={`${u.empresa}-${u.id}`}>
-                    <td>{u.fecha}</td>
-                    <td><span className="badge">{u.empresa}</span> {u.nombre}</td>
-                    <td className="td-num">{eur(u.importe)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-
-        <div className="card">
-          <h2>Mi trabajo</h2>
-          <div className="chips">
-            <Link href="/clientes" className="chip bloque chip-enlace">Clientes</Link>
-            <Link href="/pedidos" className="chip bloque chip-enlace">Pedidos</Link>
-            <Link href="/agenda" className="chip bloque chip-enlace">Mi agenda</Link>
+          <div className="card">
+            <h2>Mi trabajo</h2>
+            <div className="chips">
+              <Link href="/agenda" className="chip bloque chip-enlace">Mi agenda</Link>
+              <Link href="/clientes" className="chip bloque chip-enlace">Clientes</Link>
+              <Link href="/pedidos" className="chip bloque chip-enlace">Pedidos</Link>
+              <Link href="/alertas-comercial" className="chip bloque chip-enlace">Mis alertas</Link>
+            </div>
           </div>
         </div>
-      </div>
-    );
+      );
+    }
   }
 
   const clave = uid ?? 'anon';

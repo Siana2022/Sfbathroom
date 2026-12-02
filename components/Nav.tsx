@@ -37,7 +37,7 @@ export default function Nav({ userEmail, rol }: { userEmail?: string; rol?: stri
         </Link>
       )}
       <Link key="/" href="/" className={activo('/')}>
-        Resumen
+        {esComercial ? 'Mi día' : 'Resumen'}
       </Link>
       {esComercial && (
         <>
