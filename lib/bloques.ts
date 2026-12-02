@@ -4,6 +4,11 @@ export type Bloque = {
   titulo: string;
   resumen: string;
   metricas: string[];
+  /**
+   * Oculto del menú y de los listados, pero la página sigue existiendo.
+   * `/stock` está así: la tabla de stock todavía no se alimenta.
+   */
+  oculto?: boolean;
 };
 
 export const bloques: Bloque[] = [
@@ -31,6 +36,7 @@ export const bloques: Bloque[] = [
   {
     numero: '4',
     slug: '/stock',
+    oculto: true,
     titulo: 'Stock y cobertura',
     resumen: 'Cobertura en días, stock disponible real, en tránsito, roturas, fill rate y propuesta de pedido de aprovisionamiento.',
     metricas: ['Cobertura en días', 'Stock disponible real', 'Stock en tránsito', 'Roturas y venta perdida', 'Referencias bajo punto de pedido'],
@@ -103,3 +109,7 @@ export const otrosModulos = [
 export function obtenerBloque(slugHref: string) {
   return bloques.find((b) => b.slug === slugHref) ?? null;
 }
+
+
+/** Bloques que se muestran en menús y listados (los ocultos siguen accesibles por URL). */
+export const bloquesVisibles: Bloque[] = bloques.filter((b) => !b.oculto);
