@@ -110,6 +110,19 @@ export default function AdminUsuarios({
     });
   }
 
+  function eliminar(u: Usuario) {
+    const aviso = `¿Eliminar el usuario ${u.email}?\n\nSe borran su acceso y su cartera asignada. No se puede deshacer.`;
+    if (!window.confirm(aviso)) return;
+    startTransition(async () => {
+      const res = await fetch(`/api/admin/usuarios?id=${encodeURIComponent(u.id)}`, { method: 'DELETE' });
+      if (res.ok) setOk(`Usuario ${u.email} eliminado.`);
+      else {
+        const j = await res.json().catch(() => ({}));
+        setError((j as { error?: string }).error ?? 'No se pudo eliminar.');
+      }
+    });
+  }
+
   function guardarEmail() {
     if (!correo) return;
     if (!correo.email.includes('@')) {
@@ -267,6 +280,9 @@ export default function AdminUsuarios({
                     </button>
                     <button type="button" className="boton" onClick={() => setCorreo({ usuario: u, email: u.email ?? '', error: null })}>
                       Email
+                    </button>
+                    <button type="button" className="boton" onClick={() => eliminar(u)} style={{ color: 'var(--rojo)' }}>
+                      Eliminar
                     </button>
                   </td>
                 </tr>

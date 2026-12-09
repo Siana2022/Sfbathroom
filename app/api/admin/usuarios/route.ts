@@ -101,3 +101,31 @@ export async function PATCH(req: NextRequest) {
   }
   return NextResponse.json({ ok: true });
 }
+
+
+export async function DELETE(req: NextRequest) {
+  if (!(await soyAdmin())) return NextResponse.json({ error: 'No autorizado.' }, { status: 403 });
+  if (!hayServiceRole()) return NextResponse.json({ error: 'Falta SUPABASE_SERVICE_ROLE_KEY.' }, { status: 500 });
+
+  const id = req.nextUrl.searchParams.get('id') ?? '';
+  if (!id) return NextResponse.json({ error: 'Falta el usuario.' }, { status: 400 });
+
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (user?.id === id) {
+    return NextResponse.json({ error: 'No puedes eliminar tu propio usuario.' }, { status: 400 });
+  }
+
+  const admin = createServiceClient();
+  const { data: perfil } = await admin.from('profiles').select('role').eq('id', id).maybeSingle();
+  if ((perfil as { role: string | null } | null)?.role === 'admin') {
+    const { count } = await admin.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'admin');
+    if ((count ?? 0) <= 1) {
+      return NextResponse.json({ error: 'No puedes eliminar el último administrador.' }, { status: 400 });
+    }
+  }
+
+  const { error } = await admin.auth.admin.deleteUser(id);
+  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  return NextResponse.json({ ok: true });
+}
