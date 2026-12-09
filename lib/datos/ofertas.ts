@@ -80,11 +80,15 @@ export async function getOfertasResumen(
   comercialId?: string,
 ): Promise<OfertasResumen> {
   const supabase = createClient();
-  const { data } = await supabase.rpc('ofertas_resumen', {
+  const { data, error } = await supabase.rpc('ofertas_resumen', {
     p_anio: anio,
     p_codigos: codigos && codigos.length > 0 ? codigos : null,
     p_comercial: comercialId ?? null,
   });
+
+  // Plan B: si la migración 0113 aún no está aplicada, se cuenta en Node.
+  if (error || !data) return resumenEnNode(anio, codigos, comercialId);
+
   const r = (data ?? {}) as Partial<Record<keyof OfertasResumen, { n: number; importe: number }>>;
   return {
     pendiente: r.pendiente ?? CERO,
@@ -325,4 +329,46 @@ export async function getComercialesOfertas(codigos?: string[]): Promise<{ id: s
   return ((data ?? []) as { id: string; nombre: string | null }[])
     .map((c) => ({ id: c.id, nombre: c.nombre ?? '—' }))
     .filter((c, i, arr) => arr.findIndex((x) => x.nombre === c.nombre) === i);
+}
+
+
+/** Cálculo de respaldo (más lento) para cuando falta la RPC `ofertas_resumen`. */
+async function resumenEnNode(
+  anio: number,
+  codigos?: string[],
+  comercialId?: string,
+): Promise<OfertasResumen> {
+  const supabase = createClient();
+
+  let idsEmpresa: string[] | null = null;
+  if (codigos && codigos.length > 0) {
+    const { data: empresas } = await supabase.from('empresas').select('id, codigo').in('codigo', codigos);
+    idsEmpresa = ((empresas ?? []) as { id: string }[]).map((e) => e.id);
+    if (idsEmpresa.length === 0) return { pendiente: CERO, aceptada: CERO, servida: CERO, rechazada: CERO, anulada: CERO };
+  }
+
+  const filas = await todasLasFilas<{ estado: string | null; situacion: string | null; total: number | null }>((desde) => {
+    let q = supabase
+      .from('ofertas')
+      .select('estado, situacion, total')
+      .gte('fecha', `${anio}-01-01`)
+      .lte('fecha', `${anio}-12-31`);
+    if (idsEmpresa) q = q.in('empresa_id', idsEmpresa);
+    if (comercialId) q = q.eq('comercial_id', comercialId);
+    return q.range(desde, desde + 999);
+  });
+
+  const salida: OfertasResumen = { pendiente: { ...CERO }, aceptada: { ...CERO }, servida: { ...CERO }, rechazada: { ...CERO }, anulada: { ...CERO } };
+  for (const f of filas) {
+    const e = estadoOferta(f);
+    const grupo =
+      e.texto.startsWith('Rechazada') ? 'rechazada'
+      : e.texto === 'Anulada' ? 'anulada'
+      : e.texto.startsWith('Servida') ? 'servida'
+      : e.texto.startsWith('Aceptada') ? 'aceptada'
+      : 'pendiente';
+    salida[grupo].n += 1;
+    salida[grupo].importe += f.total ?? 0;
+  }
+  return salida;
 }
