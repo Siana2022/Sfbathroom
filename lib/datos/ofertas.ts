@@ -63,6 +63,38 @@ export function estadoOferta(o: { estado: string | null; situacion: string | nul
   return { texto: 'Pendiente', tono: 'aviso', cerrada: false };
 }
 
+export type OfertasResumen = {
+  pendiente: { n: number; importe: number };
+  aceptada: { n: number; importe: number };
+  servida: { n: number; importe: number };
+  rechazada: { n: number; importe: number };
+  anulada: { n: number; importe: number };
+};
+
+const CERO = { n: 0, importe: 0 };
+
+/** Totales del año por grupo, calculados en Postgres (no descarga las ofertas). */
+export async function getOfertasResumen(
+  anio: number,
+  codigos?: string[],
+  comercialId?: string,
+): Promise<OfertasResumen> {
+  const supabase = createClient();
+  const { data } = await supabase.rpc('ofertas_resumen', {
+    p_anio: anio,
+    p_codigos: codigos && codigos.length > 0 ? codigos : null,
+    p_comercial: comercialId ?? null,
+  });
+  const r = (data ?? {}) as Partial<Record<keyof OfertasResumen, { n: number; importe: number }>>;
+  return {
+    pendiente: r.pendiente ?? CERO,
+    aceptada: r.aceptada ?? CERO,
+    servida: r.servida ?? CERO,
+    rechazada: r.rechazada ?? CERO,
+    anulada: r.anulada ?? CERO,
+  };
+}
+
 export type OfertasPanel = {
   filas: OfertaFila[];
   base: number;
@@ -78,6 +110,18 @@ export async function getOfertas(
   anio: number,
   codigos?: string[],
   comercialId?: string,
+  desde?: string,
+): Promise<OfertasPanel> {
+  const usuario = await getUsuario();
+  const clave = `ofertas:${usuario?.id ?? 'anon'}:${anio}:${[...(codigos ?? [])].sort().join(',')}:${comercialId ?? 'all'}:${desde ?? 'todo'}`;
+  return memo(clave, () => calcularOfertas(anio, codigos, comercialId, desde), 30 * 60 * 1000);
+}
+
+async function calcularOfertas(
+  anio: number,
+  codigos?: string[],
+  comercialId?: string,
+  desde?: string,
 ): Promise<OfertasPanel> {
   const supabase = createClient();
 
@@ -111,7 +155,7 @@ export async function getOfertas(
       .select(
         'id, numero, serie, fecha, caducidad, estado, situacion, base, total, total_documento, moneda, codigo_cliente, nombre_cliente, comercial_id',
       )
-      .gte('fecha', `${anio}-01-01`)
+      .gte('fecha', desde ?? `${anio}-01-01`)
       .lte('fecha', `${anio}-12-31`);
     if (idsEmpresa) q = q.in('empresa_id', idsEmpresa);
     if (comercialId) q = q.eq('comercial_id', comercialId);
