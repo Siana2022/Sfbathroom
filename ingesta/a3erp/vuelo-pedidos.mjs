@@ -80,7 +80,19 @@ async function clientesDe(empresaId) {
   const salida = [];
   for (let off = 0; ; off += 1000) {
     const filas = await getSupabase(
-      `clientes?select=id,codigo_erp&empresa_id=eq.${empresaId}&limit=1000&offset=${off}`,
+      `clientes?select=id,codigo_erp,comercial_id&empresa_id=eq.${empresaId}&limit=1000&offset=${off}`,
+    );
+    salida.push(...filas);
+    if (filas.length < 1000) break;
+  }
+  return salida;
+}
+
+async function comercialesDe(empresaId) {
+  const salida = [];
+  for (let off = 0; ; off += 1000) {
+    const filas = await getSupabase(
+      `comerciales?select=id,codigo_erp&empresa_id=eq.${empresaId}&limit=1000&offset=${off}`,
     );
     salida.push(...filas);
     if (filas.length < 1000) break;
@@ -117,6 +129,16 @@ async function main() {
         clientes.map((c) => [norm(c.codigo_erp), c.id]).filter(([k]) => k !== ''),
       );
 
+      // Comercial del pedido: CODREP del ERP; si no casa, el del cliente.
+      const comercialDeCliente = new Map(
+        clientes.map((c) => [c.id, c.comercial_id]).filter(([, v]) => Boolean(v)),
+      );
+
+      const comerciales = await comercialesDe(empresaId);
+      const comercialPorCodigo = new Map(
+        comerciales.map((c) => [norm(c.codigo_erp), c.id]).filter(([k]) => k !== ''),
+      );
+
       const filtro = desdeFijo ? `WHERE FECHA >= '${desdeFijo}'` : '';
       const sql = `SELECT IDTOT, IDPEDV,
                           CAST(CAST(NUMDOC AS bigint) AS varchar(20)) AS NUMDOC,
@@ -124,6 +146,7 @@ async function main() {
                           CONVERT(varchar(10), FECHA, 120) AS FECHA,
                           CONVERT(varchar(10), FECENTREGA, 120) AS ENTREGA,
                           LTRIM(RTRIM(CODCLI)) AS CODCLI,
+                          LTRIM(RTRIM(CODREP)) AS CODREP,
                           NOMCLI,
                           SITUACION,
                           SITUACIONDETALLE,
@@ -145,6 +168,10 @@ async function main() {
         cliente_codigo: norm(f.CODCLI) || null,
         cliente_nombre: norm(f.NOMCLI) || null,
         cliente_id: clientePorCodigo.get(norm(f.CODCLI)) ?? null,
+        comercial_id:
+          comercialPorCodigo.get(norm(f.CODREP)) ??
+          comercialDeCliente.get(clientePorCodigo.get(norm(f.CODCLI)) ?? '') ??
+          null,
         estado: estadoDe(f.SITUACIONDETALLE, f.SITUACION),
         situacion: norm(f.SITUACION) || null,
         situacion_detalle: norm(f.SITUACIONDETALLE) || null,
