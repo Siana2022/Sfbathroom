@@ -4,7 +4,7 @@ import Header from '@/components/Header';
 import RegistrarPWA from '@/components/RegistrarPWA';
 import InstalarApp from '@/components/InstalarApp';
 import ChatIA from '@/components/ChatIA';
-import { createClient } from '@/lib/supabase/server';
+import { getSesion, getUsuario } from '@/lib/datos/role';
 
 export const metadata = {
   title: 'sfbathroom · BI',
@@ -30,16 +30,11 @@ export const viewport = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  let rol: string | undefined;
-  if (user) {
-    const { data: perfil } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle();
-    rol = perfil?.role ?? undefined;
-  }
+  // Se lee de la cookie verificada (getClaims): getUser() hace una llamada a Auth y,
+  // si falla, la página se pintaba sin barra lateral.
+  const [sesion, usuario] = await Promise.all([getSesion(), getUsuario()]);
+  const user = sesion ? { email: sesion.email ?? '' } : null;
+  const rol = usuario?.rol ?? undefined;
 
   return (
     <html lang="es">
