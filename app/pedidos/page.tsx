@@ -2,8 +2,9 @@ import { cookies } from 'next/headers';
 import { getUsuario } from '@/lib/datos/role';
 import { getPedidosPanel, getPedidosPanelFusionado, type PedidoOperativo } from '@/lib/datos/pedidosPanel';
 import SelectorClienteUrl from '@/components/SelectorClienteUrl';
+import ChipsEmpresa from '@/components/ChipsEmpresa';
 import type { SearchParams } from '@/lib/datos/filtros';
-import { etiquetaEmpresaComercial } from '@/lib/empresas';
+import { EMPRESAS_COMERCIAL, etiquetaEmpresaComercial } from '@/lib/empresas';
 import { eur, fecha, numero } from '@/lib/formato';
 import Kpi from '@/components/Kpi';
 import ObservacionPedido from '@/components/ObservacionPedido';
@@ -39,8 +40,14 @@ export default async function PedidosPage({ searchParams }: { searchParams: Sear
   const clienteId = typeof searchParams?.cliente === 'string' ? searchParams.cliente : undefined;
   const empresaCookie = cookies().get('sfb_empresa')?.value ?? 'SF';
 
+  // Chips del comercial: «Todas», «SF (+FUX)» y «DOT».
+  const grupo = EMPRESAS_COMERCIAL.find((e) => e.codigo === searchParams?.empresa);
   const d = esComercial
-    ? await getPedidosPanelFusionado(ANIO, { cliente: clienteId })
+    ? await getPedidosPanelFusionado(
+        ANIO,
+        { cliente: clienteId },
+        grupo ? [...grupo.codigos] : undefined,
+      )
     : await getPedidosPanel(empresaCookie, ANIO, { cliente: clienteId });
 
   const conEmpresa = esComercial && d.pendientes.some((p) => p.empresa);
@@ -83,6 +90,15 @@ export default async function PedidosPage({ searchParams }: { searchParams: Sear
         Todo lo que está pendiente de servir de {d.empresa.nombre}: lo que aún no tiene fecha, lo que
         está programado y lo que ya va fuera de plazo.
       </p>
+
+      {esComercial ? (
+        <ChipsEmpresa
+          actual={grupo ? grupo.codigo : null}
+          searchParams={searchParams}
+          ruta="/pedidos"
+          comercial
+        />
+      ) : null}
 
       <SelectorClienteUrl valor={clienteId} />
 

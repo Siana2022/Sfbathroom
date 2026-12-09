@@ -171,13 +171,24 @@ export async function getPedidosPanel(
   return cargarPanel(codigoEmpresa, anio, filtros);
 }
 
-/** Vista fusionada de las tres empresas para el comercial. */
-export async function getPedidosPanelFusionado(anio: number, filtros?: { cliente?: string }): Promise<PedidosPanel> {
-  const partes = await Promise.all(EMPRESAS.map((e) => cargarPanel(e.codigo, anio, filtros)));
+/**
+ * Vista fusionada para el comercial. `codigos` permite acotar el grupo:
+ * por defecto las tres; con ['SF','FUX'] el grupo «SF (+FUX)».
+ */
+export async function getPedidosPanelFusionado(
+  anio: number,
+  filtros?: { cliente?: string },
+  codigos?: string[],
+): Promise<PedidosPanel> {
+  const lista = codigos && codigos.length > 0 ? codigos : EMPRESAS.map((e) => e.codigo);
+  const partes = await Promise.all(lista.map((codigo) => cargarPanel(codigo, anio, filtros)));
   const conEmpresa = (lista: PedidoOperativo[], codigo: string) => lista.map((p) => ({ ...p, empresa: codigo }));
 
   return {
-    empresa: { codigo: 'TODAS', nombre: 'las tres empresas' },
+    empresa: {
+      codigo: lista.length === 3 ? 'TODAS' : lista.join('+'),
+      nombre: lista.length === 3 ? 'las tres empresas' : lista.join(' + '),
+    },
     anio,
     pendientes: partes.flatMap((p) => conEmpresa(p.pendientes, p.empresa.codigo)),
     programados: partes.flatMap((p) => conEmpresa(p.programados, p.empresa.codigo)),
