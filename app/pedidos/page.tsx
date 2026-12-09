@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { getUsuario } from '@/lib/datos/role';
 import { getPedidosPanel, getPedidosPanelFusionado, type PedidoOperativo } from '@/lib/datos/pedidosPanel';
@@ -5,6 +6,7 @@ import SelectorClienteUrl from '@/components/SelectorClienteUrl';
 import ChipsEmpresa from '@/components/ChipsEmpresa';
 import type { SearchParams } from '@/lib/datos/filtros';
 import { EMPRESAS_COMERCIAL, etiquetaEmpresaComercial } from '@/lib/empresas';
+import { getOfertas } from '@/lib/datos/ofertas';
 import { eur, fecha, numero } from '@/lib/formato';
 import Kpi from '@/components/Kpi';
 import ObservacionPedido from '@/components/ObservacionPedido';
@@ -49,6 +51,8 @@ export default async function PedidosPage({ searchParams }: { searchParams: Sear
         grupo ? [...grupo.codigos] : undefined,
       )
     : await getPedidosPanel(empresaCookie, ANIO, { cliente: clienteId });
+
+  const ofertas = await getOfertas(ANIO);
 
   const conEmpresa = esComercial && d.pendientes.some((p) => p.empresa);
 
@@ -101,6 +105,68 @@ export default async function PedidosPage({ searchParams }: { searchParams: Sear
       ) : null}
 
       <SelectorClienteUrl valor={clienteId} />
+
+      <div className="card">
+        <h2>Ofertas {ANIO}</h2>
+        <p style={{ color: 'var(--muted)', marginTop: 0, fontSize: 13 }}>
+          Presupuestos pasados en el año. Pulsa una para ver lo que pidió el cliente.
+          {esComercial ? ' Solo se muestran las tuyas.' : ''}
+        </p>
+
+        {ofertas.filas.length === 0 ? (
+          <p style={{ color: 'var(--muted)' }}>Sin ofertas en el ejercicio.</p>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table className="tabla">
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Serie</th>
+                  <th>Nº</th>
+                  <th>Cliente</th>
+                  <th>Estado</th>
+                  <th className="td-num">Base</th>
+                  <th className="td-num">Total</th>
+                  <th className="td-num">Total doc.</th>
+                  <th>Mon.</th>
+                  {esComercial ? null : <th>Comercial</th>}
+                  <th>Cód. cliente</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {ofertas.filas.map((o) => (
+                  <tr key={o.id}>
+                    <td>{fecha(o.fecha)}</td>
+                    <td>{o.serie ?? '—'}</td>
+                    <td>{o.numero ?? '—'}</td>
+                    <td>{o.nombreCliente ?? '—'}</td>
+                    <td>{o.situacion ?? o.estado ?? '—'}</td>
+                    <td className="td-num">{eur(o.base ?? 0)}</td>
+                    <td className="td-num">{eur(o.total ?? 0)}</td>
+                    <td className="td-num">{eur(o.totalDocumento ?? 0)}</td>
+                    <td>{o.moneda ?? '—'}</td>
+                    {esComercial ? null : <td>{o.comercial ?? '—'}</td>}
+                    <td>{o.codigoCliente ?? '—'}</td>
+                    <td><Link href={`/ofertas/${o.id}`} className="boton">Abrir</Link></td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th colSpan={5}>{ofertas.filas.length} ofertas</th>
+                  <th className="td-num">{eur(ofertas.base)}</th>
+                  <th className="td-num">{eur(ofertas.total)}</th>
+                  <th className="td-num">{eur(ofertas.totalDocumento)}</th>
+                  <th colSpan={esComercial ? 3 : 4} />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <h2>Pedidos</h2>
 
       <ul className="grid-kpis">
         <Kpi

@@ -1,0 +1,189 @@
+import { createClient } from '@/lib/supabase/server';
+import { todasLasFilas } from '@/lib/datos/query';
+
+export type OfertaFila = {
+  id: string;
+  numero: string | null;
+  serie: string | null;
+  fecha: string | null;
+  caducidad: string | null;
+  estado: string | null;
+  situacion: string | null;
+  base: number | null;
+  total: number | null;
+  totalDocumento: number | null;
+  moneda: string | null;
+  codigoCliente: string | null;
+  nombreCliente: string | null;
+  comercial: string | null;
+};
+
+export type OfertasPanel = {
+  filas: OfertaFila[];
+  base: number;
+  total: number;
+  totalDocumento: number;
+};
+
+/** Ofertas del ejercicio, ya acotadas por RLS (el comercial solo ve las suyas). */
+export async function getOfertas(anio: number): Promise<OfertasPanel> {
+  const supabase = createClient();
+
+  const filas = await todasLasFilas<{
+    id: string;
+    numero: string | null;
+    serie: string | null;
+    fecha: string | null;
+    caducidad: string | null;
+    estado: string | null;
+    situacion: string | null;
+    base: number | null;
+    total: number | null;
+    total_documento: number | null;
+    moneda: string | null;
+    codigo_cliente: string | null;
+    nombre_cliente: string | null;
+    comercial_id: string | null;
+  }>((desde) =>
+    supabase
+      .from('ofertas')
+      .select(
+        'id, numero, serie, fecha, caducidad, estado, situacion, base, total, total_documento, moneda, codigo_cliente, nombre_cliente, comercial_id',
+      )
+      .gte('fecha', `${anio}-01-01`)
+      .lte('fecha', `${anio}-12-31`)
+      .order('fecha', { ascending: false })
+      .range(desde, desde + 999),
+  );
+
+  const idsComercial = [...new Set(filas.map((f) => f.comercial_id).filter((x): x is string => Boolean(x)))];
+  const nombres = new Map<string, string>();
+  if (idsComercial.length > 0) {
+    const { data } = await supabase.from('comerciales').select('id, nombre').in('id', idsComercial);
+    for (const c of (data ?? []) as { id: string; nombre: string | null }[]) {
+      nombres.set(c.id, c.nombre ?? '—');
+    }
+  }
+
+  const salida: OfertaFila[] = filas.map((f) => ({
+    id: f.id,
+    numero: f.numero,
+    serie: f.serie,
+    fecha: f.fecha,
+    caducidad: f.caducidad,
+    estado: f.estado,
+    situacion: f.situacion,
+    base: f.base,
+    total: f.total,
+    totalDocumento: f.total_documento,
+    moneda: f.moneda,
+    codigoCliente: f.codigo_cliente,
+    nombreCliente: f.nombre_cliente,
+    comercial: f.comercial_id ? nombres.get(f.comercial_id) ?? null : null,
+  }));
+
+  return {
+    filas: salida,
+    base: salida.reduce((s, f) => s + (f.base ?? 0), 0),
+    total: salida.reduce((s, f) => s + (f.total ?? 0), 0),
+    totalDocumento: salida.reduce((s, f) => s + (f.totalDocumento ?? 0), 0),
+  };
+}
+
+export type OfertaDetalle = {
+  oferta: OfertaFila;
+  lineas: {
+    id: number;
+    numeroLinea: number | null;
+    codigoArticulo: string | null;
+    descripcion: string | null;
+    cantidad: number | null;
+    precio: number | null;
+    descuento: number | null;
+    base: number | null;
+    importe: number | null;
+  }[];
+};
+
+/** Detalle de una oferta con sus líneas. La RLS decide si se puede ver. */
+export async function getOferta(id: string): Promise<OfertaDetalle | null> {
+  const supabase = createClient();
+  const { data: o } = await supabase
+    .from('ofertas')
+    .select(
+      'id, numero, serie, fecha, caducidad, estado, situacion, base, total, total_documento, moneda, codigo_cliente, nombre_cliente, comercial_id, empresa_id',
+    )
+    .eq('id', id)
+    .maybeSingle();
+
+  if (!o) return null;
+
+  const fila = o as unknown as {
+    id: string;
+    numero: string | null;
+    serie: string | null;
+    fecha: string | null;
+    caducidad: string | null;
+    estado: string | null;
+    situacion: string | null;
+    base: number | null;
+    total: number | null;
+    total_documento: number | null;
+    moneda: string | null;
+    codigo_cliente: string | null;
+    nombre_cliente: string | null;
+    comercial_id: string | null;
+  };
+
+  let comercial: string | null = null;
+  if (fila.comercial_id) {
+    const { data } = await supabase.from('comerciales').select('nombre').eq('id', fila.comercial_id).maybeSingle();
+    comercial = (data as { nombre: string | null } | null)?.nombre ?? null;
+  }
+
+  const { data: lineas } = await supabase
+    .from('oferta_lineas')
+    .select('id, numero_linea, codigo_articulo, descripcion, cantidad, precio, descuento, base, importe')
+    .eq('oferta_id', id)
+    .order('numero_linea', { ascending: true });
+
+  return {
+    oferta: {
+      id: fila.id,
+      numero: fila.numero,
+      serie: fila.serie,
+      fecha: fila.fecha,
+      caducidad: fila.caducidad,
+      estado: fila.estado,
+      situacion: fila.situacion,
+      base: fila.base,
+      total: fila.total,
+      totalDocumento: fila.total_documento,
+      moneda: fila.moneda,
+      codigoCliente: fila.codigo_cliente,
+      nombreCliente: fila.nombre_cliente,
+      comercial,
+    },
+    lineas: ((lineas ?? []) as {
+      id: number;
+      numero_linea: number | null;
+      codigo_articulo: string | null;
+      descripcion: string | null;
+      cantidad: number | null;
+      precio: number | null;
+      descuento: number | null;
+      base: number | null;
+      importe: number | null;
+    }[]).map((l) => ({
+      id: l.id,
+      numeroLinea: l.numero_linea,
+      codigoArticulo: l.codigo_articulo,
+      descripcion: l.descripcion,
+      cantidad: l.cantidad,
+      precio: l.precio,
+      descuento: l.descuento,
+      base: l.base,
+      importe: l.importe,
+    })),
+  };
+}
