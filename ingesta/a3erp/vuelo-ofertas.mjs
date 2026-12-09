@@ -72,19 +72,27 @@ async function upsert(tabla, filas, conflicto) {
   return r.json();
 }
 
-async function borrarYInsertarLineas(ofertaId, filas) {
-  const del = await fetch(`${SUPABASE}/rest/v1/oferta_lineas?oferta_id=eq.${ofertaId}`, {
-    method: 'DELETE',
-    headers: CABECERAS,
-  });
-  if (!del.ok) throw new Error(`borrar lineas: ${del.status} ${await del.text()}`);
-  if (filas.length === 0) return;
-  const ins = await fetch(`${SUPABASE}/rest/v1/oferta_lineas`, {
-    method: 'POST',
-    headers: CABECERAS,
-    body: JSON.stringify(filas.map((f) => ({ ...f, oferta_id: ofertaId }))),
-  });
-  if (!ins.ok) throw new Error(`insertar lineas: ${ins.status} ${await ins.text()}`);
+/** Reemplaza las líneas de un grupo de ofertas en pocas llamadas (no una por oferta). */
+async function reemplazarLineas(ofertaIds, filas) {
+  const LOTE_BORRADO = 100;
+  for (let i = 0; i < ofertaIds.length; i += LOTE_BORRADO) {
+    const trozo = ofertaIds.slice(i, i + LOTE_BORRADO).join(',');
+    const del = await fetch(`${SUPABASE}/rest/v1/oferta_lineas?oferta_id=in.(${trozo})`, {
+      method: 'DELETE',
+      headers: CABECERAS,
+    });
+    if (!del.ok) throw new Error(`borrar lineas: ${del.status} ${await del.text()}`);
+  }
+
+  const LOTE_INSERCION = 500;
+  for (let i = 0; i < filas.length; i += LOTE_INSERCION) {
+    const ins = await fetch(`${SUPABASE}/rest/v1/oferta_lineas`, {
+      method: 'POST',
+      headers: CABECERAS,
+      body: JSON.stringify(filas.slice(i, i + LOTE_INSERCION)),
+    });
+    if (!ins.ok) throw new Error(`insertar lineas: ${ins.status} ${await ins.text()}`);
+  }
 }
 
 const pool = await mssql.connect(conn);
@@ -155,6 +163,7 @@ try {
     const porIdErp = new Map(ids.map((x) => [x.idErp, x.id]));
     const lista = [...porIdErp.keys()];
     let lineas = 0;
+    const pendientes = [];
     for (let i = 0; i < lista.length; i += 200) {
       const trozo = lista.slice(i, i + 200).join(',');
       const rows = (
@@ -183,10 +192,14 @@ try {
       for (const [idErp, arr] of porOferta) {
         const ofertaId = porIdErp.get(idErp);
         if (!ofertaId) continue;
-        await borrarYInsertarLineas(ofertaId, arr);
+        for (const l of arr) pendientes.push({ ...l, oferta_id: ofertaId });
         lineas += arr.length;
       }
+      if (i % 1000 === 0) console.log(`[${emp.codigo}] leídas ${i + 200} de ${lista.length} ofertas…`);
     }
+
+    // Ofertas que no tenían líneas en este lote también se limpian.
+    await reemplazarLineas(ids.map((x) => x.id), pendientes);
     console.log(`[${emp.codigo}] ${lineas} líneas guardadas`);
   }
 } finally {
