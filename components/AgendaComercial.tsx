@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import SelectorBuscable from '@/components/SelectorBuscable';
 import BotonEliminarReunion from '@/components/BotonEliminarReunion';
 import type { AgendaData, EventoAgenda } from '@/lib/datos/agenda';
-import { EMPRESAS_COMERCIAL, ETIQUETA_SF_FUX, esSfOFux, etiquetaEmpresaComercial } from '@/lib/empresas';
+import { esSfOFux, etiquetaEmpresaComercial } from '@/lib/empresas';
 
 const TIPOS: { valor: string; etiqueta: string }[] = [
   { valor: 'presencial', etiqueta: 'Presencial' },
@@ -82,16 +82,10 @@ export default function AgendaComercial({
   const [notas, setNotas] = useState('');
 
   const [mes, setMes] = useState(() => hoy.slice(0, 7));
-  const [filtroEmpresa, setFiltroEmpresa] = useState('TODAS');
   const [arrastrandoId, setArrastrandoId] = useState<string | null>(null);
 
-  // Agenda fusionada: se puede acotar a una empresa con los chips. Para el comercial,
-  // «SF» incluye también las reuniones de FUX.
-  const eventos = useMemo(() => {
-    if (filtroEmpresa === 'TODAS') return datos.eventos;
-    if (comercial && filtroEmpresa === 'SF') return datos.eventos.filter((e) => esSfOFux(e.empresaCodigo));
-    return datos.eventos.filter((e) => e.empresaCodigo === filtroEmpresa);
-  }, [datos.eventos, filtroEmpresa, comercial]);
+  // Sin filtro por empresa: el comercial trabaja con todas y no discrimina.
+  const eventos = datos.eventos;
 
   const porFecha = useMemo(() => {
     const m = new Map<string, EventoAgenda[]>();
@@ -289,25 +283,6 @@ export default function AgendaComercial({
 
   return (
     <div>
-      {datos.empresas.length > 1 ? (
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
-          <span style={{ fontSize: 12, color: 'var(--muted)' }}>Empresa:</span>
-          {(comercial
-            ? ['TODAS', ...EMPRESAS_COMERCIAL.map((e) => e.codigo as string)]
-            : ['TODAS', ...datos.empresas.map((e) => e.codigo)]
-          ).map((codigo) => (
-            <button
-              key={codigo}
-              type="button"
-              className={`boton${filtroEmpresa === codigo ? ' boton-primario' : ''}`}
-              onClick={() => setFiltroEmpresa(codigo)}
-            >
-              {codigo === 'TODAS' ? 'Todas' : comercial ? (codigo === 'SF' ? ETIQUETA_SF_FUX : codigo) : codigo}
-            </button>
-          ))}
-        </div>
-      ) : null}
-
       {puedeCrear ? (
         <div className="card" id="nueva">
           <h2>Nueva reunión</h2>
