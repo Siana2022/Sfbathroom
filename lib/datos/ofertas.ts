@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import { getUsuario } from '@/lib/datos/role';
-import { memo } from '@/lib/perf/memo';
+import { memo, memoDiario } from '@/lib/perf/memo';
 import { todasLasFilas } from '@/lib/datos/query';
 
 export type OfertaFila = {
@@ -75,6 +75,17 @@ const CERO = { n: 0, importe: 0 };
 
 /** Totales del año por grupo, calculados en Postgres (no descarga las ofertas). */
 export async function getOfertasResumen(
+  anio: number,
+  codigos?: string[],
+  comercialId?: string,
+): Promise<OfertasResumen> {
+  const usuario = await getUsuario();
+  const clave = `ofertas-resumen:${usuario?.id ?? 'anon'}:${anio}:${[...(codigos ?? [])].sort().join(',')}:${comercialId ?? 'all'}`;
+  // La ingesta de ofertas corre cada 30 min: mismo TTL que el listado.
+  return memo(clave, () => calcularOfertasResumen(anio, codigos, comercialId), 30 * 60 * 1000);
+}
+
+async function calcularOfertasResumen(
   anio: number,
   codigos?: string[],
   comercialId?: string,
@@ -329,6 +340,12 @@ export async function getOferta(id: string): Promise<OfertaDetalle | null> {
 
 /** Comerciales con ofertas visibles, para el filtro del administrador. */
 export async function getComercialesOfertas(codigos?: string[]): Promise<{ id: string; nombre: string }[]> {
+  const usuario = await getUsuario();
+  const clave = `ofertas-comerciales:${usuario?.id ?? 'anon'}:${[...(codigos ?? [])].sort().join(',')}`;
+  return memoDiario(clave, () => leerComercialesOfertas(codigos));
+}
+
+async function leerComercialesOfertas(codigos?: string[]): Promise<{ id: string; nombre: string }[]> {
   const supabase = createClient();
   let q = supabase.from('comerciales').select('id, nombre, empresa_id');
   if (codigos && codigos.length > 0) {
