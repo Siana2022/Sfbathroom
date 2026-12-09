@@ -102,8 +102,7 @@ async function calcularClientes(codigoEmpresa: string, anio: number, filtros?: F
   const sinFiltros = !filtros || !hayFiltros(filtros);
 
   // Todo lo independiente sale en paralelo: cada ida y vuelta cuesta 150-300 ms.
-  const [facturasRpc, pedidosRaw, clientesRaw, comercialesRes, actividadRes, margenRes, familiasRaw] = await Promise.all([
-    sinFiltros ? ventasFacturasRangoRpc(supabase, codigoEmpresa, iso(730), `${anio}-12-31`) : Promise.resolve(null),
+  const [pedidosRaw, clientesRaw, comercialesRes, actividadRes, margenRes, familiasRaw] = await Promise.all([
     todasLasFilas<FilaPedido>((desde) => {
       let q = supabase
         .from('pedidos')
@@ -143,10 +142,12 @@ async function calcularClientes(codigoEmpresa: string, anio: number, filtros?: F
     supabase.rpc('familias_articulos', { p_codigo_empresa: codigoEmpresa }),
   ]);
 
-  let facturas: FilaFactura[];
-  if (facturasRpc) {
-    facturas = facturasRpc as unknown as FilaFactura[];
-  } else {
+  // Sin filtros no se bajan facturas: `clientes_actividad` ya trae los agregados por
+  // cliente (neta de cada ejercicio, nº de facturas y última compra). Solo se piden
+  // si hay filtros o si la RPC no está disponible.
+  const actividadDisponible = Array.isArray(actividadRes.data) && (actividadRes.data as unknown[]).length > 0;
+  let facturas: FilaFactura[] = [];
+  if (!sinFiltros || !actividadDisponible) {
     const idsFiltrados = await getFacturaIdsFiltradas(supabase, empresa.id, filtros ?? {}, iso(730), `${anio}-12-31`);
     const filas = await todasLasFilas<FilaFactura>((desde) =>
       supabase
@@ -203,6 +204,24 @@ async function calcularClientes(codigoEmpresa: string, anio: number, filtros?: F
     const s = fechasCliente.get(f.cliente_id) ?? new Set<string>();
     s.add(f.fecha);
     fechasCliente.set(f.cliente_id, s);
+  }
+
+  // Sin facturas, los agregados por cliente salen de la RPC de actividad.
+  if (facturas.length === 0 && actividadDisponible) {
+    for (const a of (actividadRes.data ?? []) as FilaActividad[]) {
+      if (!incluye(a.cliente_id)) continue;
+      const neta = Number(a.netaAnio ?? 0);
+      const netaPrev = Number(a.netaPrev ?? 0);
+      if (neta > 0) {
+        activos.add(a.cliente_id);
+        porCliente.set(a.cliente_id, { neta, facturas: Number(a.facturasAnio ?? 0) });
+      }
+      if (netaPrev > 0) {
+        activosPrevio.add(a.cliente_id);
+        netaPreviaPorCliente.set(a.cliente_id, netaPrev);
+      }
+      if (a.ultima) fechasCliente.set(a.cliente_id, new Set([a.ultima]));
+    }
   }
 
   const nombreCliente = new Map(clientes.map((c) => [c.id, c.nombre]));
@@ -398,7 +417,23 @@ async function calcularClientes(codigoEmpresa: string, anio: number, filtros?: F
     .slice(0, 12)
     .map(([id]) => id);
   const top12 = new Set(top12Ids);
-  const idsFacturasTop = idsFacturasAnio.filter((fid) => top12.has(clienteDeFactura.get(fid) ?? ''));
+  let idsFacturasTop: string[];
+  if (idsFacturasAnio.length > 0) {
+    idsFacturasTop = idsFacturasAnio.filter((fid) => top12.has(clienteDeFactura.get(fid) ?? ''));
+  } else {
+    // Solo los ids de las facturas del top 12: es lo único que necesita la matriz.
+    const filasTop = await todasLasFilas<{ id: string }>((desde) =>
+      supabase
+        .from('facturas')
+        .select('id')
+        .eq('empresa_id', empresa.id)
+        .gte('fecha', `${anio}-01-01`)
+        .lte('fecha', `${anio}-12-31`)
+        .in('cliente_id', top12Ids)
+        .range(desde, desde + TAMANO_PAGINA - 1),
+    );
+    idsFacturasTop = filasTop.map((f) => f.id);
+  }
   // Un lote de 200 facturas puede pasar de 1.000 líneas: hay que paginar.
   const lineasClientes = await enLotes<FilaLinea>(
     (lote, desde) =>

@@ -1,7 +1,8 @@
+import { Suspense } from 'react';
 import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { getClientes, getClientesFusionados, getClientesGrupo } from '@/lib/datos/clientes';
-import { parseFiltros, getOpcionesFiltros, type SearchParams } from '@/lib/datos/filtros';
+import { parseFiltros, getOpcionesFiltros, type Filtros as FiltrosTipo, type SearchParams } from '@/lib/datos/filtros';
 import { decimal, eur, numero } from '@/lib/formato';
 import KpisClientes from '@/components/KpisClientes';
 import DescargarExcel from '@/components/DescargarExcel';
@@ -83,32 +84,13 @@ function ChipsEmpresa({
   );
 }
 
-export default async function ClientesPage({ searchParams }: { searchParams: SearchParams }) {
-  const empresaCookie = cookies().get('sfb_empresa')?.value ?? 'SF';
-  const usuario = await getUsuario();
-  const esComercial = usuario?.rol === 'comercial';
-  const empresaParam = EMPRESAS.find((e) => e.codigo === searchParams?.empresa)?.codigo ?? null;
-  const filtros = parseFiltros(searchParams);
 
-  // El comercial ve por defecto las tres empresas juntas (listado consolidado) y
-  // puede acotar a una con las pestañas, sin tocar el selector de la cabecera.
-  const fusionado = esComercial && !empresaParam;
-  if (fusionado) {
-    const f = await getClientesFusionados(ANIO, filtros);
-    return (
-      <div>
-        <p className="breadcrumb">Cuadro mando comercial · Bloque 6</p>
-        <h1>Clientes · las tres empresas</h1>
-        <p style={{ color: 'var(--muted)', maxWidth: 760 }}>
-          Facturación y margen de tus clientes de SF, FUX y DOT en {ANIO}. Elige una empresa para
-          ver el análisis completo (semáforo, evolución y matriz).
-        </p>
-
-        <ChipsEmpresa actual={null} searchParams={searchParams} comercial={esComercial} />
-
-        <SelectorClienteUrl valor={filtros.cliente} />
-
-        <KpisClientes
+/** Contenido del listado consolidado: se pinta en cuanto llega, con la cabecera ya visible. */
+async function ContenidoFusionado({ filtros }: { filtros: FiltrosTipo }) {
+  const f = await getClientesFusionados(ANIO, filtros);
+  return (
+    <>
+      <KpisClientes
           anio={f.anio}
           netaTotal={f.netaTotal}
           proyeccion={proyeccionAnual(f.netaTotal, f.anio)}
@@ -173,6 +155,56 @@ export default async function ClientesPage({ searchParams }: { searchParams: Sea
             </table>
           )}
         </div>
+    </>
+  );
+}
+
+/** Esqueleto mientras llegan los datos, para que la cabecera se vea al instante. */
+function CargandoClientes() {
+  return (
+    <div>
+      <div className="grid-kpis">
+        {[1, 2, 3, 4].map((i) => (
+          <div key={i} className="kpi sk sk-kpi" />
+        ))}
+      </div>
+      <div className="card">
+        <div className="sk sk-subtitulo" />
+        {[1, 2, 3, 4, 5, 6].map((i) => (
+          <div key={i} className="sk sk-linea" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default async function ClientesPage({ searchParams }: { searchParams: SearchParams }) {
+  const empresaCookie = cookies().get('sfb_empresa')?.value ?? 'SF';
+  const usuario = await getUsuario();
+  const esComercial = usuario?.rol === 'comercial';
+  const empresaParam = EMPRESAS.find((e) => e.codigo === searchParams?.empresa)?.codigo ?? null;
+  const filtros = parseFiltros(searchParams);
+
+  // El comercial ve por defecto las tres empresas juntas (listado consolidado) y
+  // puede acotar a una con las pestañas, sin tocar el selector de la cabecera.
+  const fusionado = esComercial && !empresaParam;
+  if (fusionado) {
+    return (
+      <div>
+        <p className="breadcrumb">Cuadro mando comercial · Bloque 6</p>
+        <h1>Clientes · las tres empresas</h1>
+        <p style={{ color: 'var(--muted)', maxWidth: 760 }}>
+          Facturación y margen de tus clientes de SF, FUX y DOT en {ANIO}. Elige una empresa para
+          ver el análisis completo (semáforo, evolución y matriz).
+        </p>
+
+        <ChipsEmpresa actual={null} searchParams={searchParams} comercial={esComercial} />
+
+        <SelectorClienteUrl valor={filtros.cliente} />
+
+        <Suspense fallback={<CargandoClientes />}>
+          <ContenidoFusionado filtros={filtros} />
+        </Suspense>
       </div>
     );
   }
@@ -180,6 +212,39 @@ export default async function ClientesPage({ searchParams }: { searchParams: Sea
   const empresa = empresaParam ?? empresaCookie;
   // Comercial: «SF» agrupa SF + FUX. Dirección y administración ven una sola empresa.
   const agrupaSf = esComercial && empresaParam === 'SF';
+  const nombreEmpresa = agrupaSf
+    ? ETIQUETA_SF_FUX
+    : (EMPRESAS.find((e) => e.codigo === empresa)?.nombre ?? empresa);
+
+  return (
+    <div>
+      <p className="breadcrumb">Cuadro mando comercial · Bloque 6</p>
+      <h1>Comportamiento de cliente</h1>
+      <p style={{ color: 'var(--muted)', maxWidth: 760 }}>
+        Clientes activos, nuevos y perdidos de {nombreEmpresa}, retención entre {ANIO - 1} y {ANIO}.
+      </p>
+
+      {esComercial ? <ChipsEmpresa actual={empresa} searchParams={searchParams} comercial /> : null}
+
+      <SelectorClienteUrl valor={filtros.cliente} />
+
+      <Suspense fallback={<CargandoClientes />}>
+        <ContenidoEmpresa empresa={empresa} agrupaSf={agrupaSf} filtros={filtros} />
+      </Suspense>
+    </div>
+  );
+}
+
+/** Contenido de la vista por empresa: filtra, KPIs, semáforo, matriz y listas. */
+async function ContenidoEmpresa({
+  empresa,
+  agrupaSf,
+  filtros,
+}: {
+  empresa: string;
+  agrupaSf: boolean;
+  filtros: FiltrosTipo;
+}) {
   const [opciones, dBase] = await Promise.all([
     getOpcionesFiltros(empresa, undefined, false),
     agrupaSf ? Promise.resolve(null) : getClientes(empresa, ANIO, filtros),
@@ -187,18 +252,7 @@ export default async function ClientesPage({ searchParams }: { searchParams: Sea
   const d = dBase ?? (await getClientesGrupo(['SF', 'FUX'], ANIO, filtros, { codigo: 'SF', nombre: ETIQUETA_SF_FUX }));
 
   return (
-    <div>
-      <p className="breadcrumb">Cuadro mando comercial · Bloque 6</p>
-      <h1>Comportamiento de cliente</h1>
-      <p style={{ color: 'var(--muted)', maxWidth: 760 }}>
-        Clientes activos, nuevos y perdidos de {d.empresa.nombre}, retención entre {ANIO - 1} y
-        {d.anio}.
-      </p>
-
-      {esComercial ? <ChipsEmpresa actual={empresa} searchParams={searchParams} comercial /> : null}
-
-      <SelectorClienteUrl valor={filtros.cliente} />
-
+    <>
       <Filtros opciones={opciones} campos={['comercial', 'familia', 'marca', 'desde', 'hasta']} />
 
       <KpisClientes
@@ -395,6 +449,6 @@ export default async function ClientesPage({ searchParams }: { searchParams: Sea
         </div>
       </div>
 
-    </div>
+    </>
   );
 }
