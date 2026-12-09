@@ -21,8 +21,14 @@ echo ------------------------------------------------------------ >> "%LOG%"
 echo [%DATE% %TIME%] INICIO incremental (SF, FUX, DOT) >> "%LOG%"
 
 call :correr SF  incremental:sf
+call :correr SF  pedidos3:sf
+call :correr SF  lineas3:sf
 call :correr FUX incremental:fux
+call :correr FUX pedidos3:fux
+call :correr FUX lineas3:fux
 call :correr DOT incremental:dot
+call :correr DOT pedidos3:dot
+call :correr DOT lineas3:dot
 
 if defined FALLOS (
   echo [%DATE% %TIME%] FALLARON:!FALLOS! >> "%LOG%"

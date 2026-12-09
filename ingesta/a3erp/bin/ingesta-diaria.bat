@@ -21,10 +21,22 @@ echo [%DATE% %TIME%] INICIO ingesta GRANDE DIARIA (SF, FUX, DOT) >> "%LOG%"
 
 call :correr SF  maestros:sf
 call :correr SF  reconciliacion
+call :correr SF  pedidos:sf
+call :correr SF  lineas:sf
+call :correr SF  clientes:sf
+call :correr SF  cobros:sf
 call :correr FUX maestros:fux
 call :correr FUX reconciliacion:fux
+call :correr FUX pedidos:fux
+call :correr FUX lineas:fux
+call :correr FUX clientes:fux
+call :correr FUX cobros:fux
 call :correr DOT maestros:dot
 call :correr DOT reconciliacion:dot
+call :correr DOT pedidos:dot
+call :correr DOT lineas:dot
+call :correr DOT clientes:dot
+call :correr DOT cobros:dot
 
 if defined FALLOS (
   echo [%DATE% %TIME%] FALLARON:!FALLOS! >> "%LOG%"

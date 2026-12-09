@@ -40,7 +40,25 @@
     "stock:todos": "npm run stock:sf && npm run stock:fux && npm run stock:dot",
     "enlazar:pedidos": "node --env-file=.env enlazar-pedidos.mjs",
     "pedidos": "node --env-file=.env vuelo-pedidos.mjs",
-    "compras": "node --env-file=.env vuelo-compras.mjs"
+    "compras": "node --env-file=.env vuelo-compras.mjs",
+    "pedidos:sf": "node --env-file=.env vuelo-pedidos.mjs --empresa SF",
+    "pedidos3:sf": "node --env-file=.env vuelo-pedidos.mjs --empresa SF --dias 3",
+    "lineas:sf": "node --env-file=.env vuelo-lineas-pedido-erp.mjs --empresa SF",
+    "lineas3:sf": "node --env-file=.env vuelo-lineas-pedido-erp.mjs --empresa SF --dias 3",
+    "clientes:sf": "node --env-file=.env vuelo-clientes-credito.mjs --empresa SF",
+    "cobros:sf": "node --env-file=.env vuelo-cobros.mjs --empresa SF",
+    "pedidos:fux": "node --env-file=.env vuelo-pedidos.mjs --empresa FUX",
+    "pedidos3:fux": "node --env-file=.env vuelo-pedidos.mjs --empresa FUX --dias 3",
+    "lineas:fux": "node --env-file=.env vuelo-lineas-pedido-erp.mjs --empresa FUX",
+    "lineas3:fux": "node --env-file=.env vuelo-lineas-pedido-erp.mjs --empresa FUX --dias 3",
+    "clientes:fux": "node --env-file=.env vuelo-clientes-credito.mjs --empresa FUX",
+    "cobros:fux": "node --env-file=.env vuelo-cobros.mjs --empresa FUX",
+    "pedidos:dot": "node --env-file=.env vuelo-pedidos.mjs --empresa DOT",
+    "pedidos3:dot": "node --env-file=.env vuelo-pedidos.mjs --empresa DOT --dias 3",
+    "lineas:dot": "node --env-file=.env vuelo-lineas-pedido-erp.mjs --empresa DOT",
+    "lineas3:dot": "node --env-file=.env vuelo-lineas-pedido-erp.mjs --empresa DOT --dias 3",
+    "clientes:dot": "node --env-file=.env vuelo-clientes-credito.mjs --empresa DOT",
+    "cobros:dot": "node --env-file=.env vuelo-cobros.mjs --empresa DOT"
   },
   "dependencies": {
     "mssql": "^11.0.1"
