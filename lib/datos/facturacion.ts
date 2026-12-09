@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
-import { memo } from '@/lib/perf/memo';
+import { memo, memoDiario } from '@/lib/perf/memo';
 import { getUsuario } from '@/lib/datos/role';
 import { filtrarPorIds, getFacturaIdsFiltradas, hayFiltros, type Filtros } from '@/lib/datos/filtros';
 import { lineasPorFacturas } from '@/lib/datos/lineas';
@@ -202,7 +202,12 @@ export async function getVariacion(codigoEmpresa: string, anio: number, filtros?
   return { delta, precio: efectoPrecio, volumen: efectoVolumen, mix: efectoMix, efectoClientes: clientes };
 }
 
+/** Caché diaria: las empresas cambian una vez al año, no en cada petición. */
 export async function getEmpresaPorCodigo(codigo: string): Promise<EmpresaSel> {
+  return memoDiario(`empresa:${codigo}`, () => leerEmpresa(codigo));
+}
+
+async function leerEmpresa(codigo: string): Promise<EmpresaSel> {
   const supabase = createClient();
   const { data } = await supabase
     .from('empresas')
