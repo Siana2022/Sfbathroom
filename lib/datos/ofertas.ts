@@ -161,7 +161,10 @@ async function calcularOfertas(
       .gte('fecha', desde ?? `${anio}-01-01`)
       .lte('fecha', `${anio}-12-31`);
     if (idsEmpresa) q = q.in('empresa_id', idsEmpresa);
-    if (comercialId) q = q.eq('comercial_id', comercialId);
+    if (comercialId) {
+      const ids = comercialId.split(',').map((x) => x.trim()).filter(Boolean);
+      q = ids.length > 1 ? q.in('comercial_id', ids) : q.eq('comercial_id', ids[0]);
+    }
     return q.order('fecha', { ascending: false }).range(desde, desde + 999);
   });
 
@@ -322,7 +325,27 @@ export async function getComercialesOfertas(codigos?: string[]): Promise<{ id: s
     q = q.in('empresa_id', ids);
   }
   const { data } = await q.order('nombre', { ascending: true });
-  return ((data ?? []) as { id: string; nombre: string | null }[])
-    .map((c) => ({ id: c.id, nombre: c.nombre ?? '—' }))
-    .filter((c, i, arr) => arr.findIndex((x) => x.nombre === c.nombre) === i);
+  const filas = (data ?? []) as { id: string; nombre: string | null }[];
+
+  // Si la cartera tiene usuario asignado, el desplegable enseña el usuario (como la
+  // columna). Un usuario con varias carteras aparece una sola vez, con todos sus ids.
+  const usuarioPorCartera = new Map<string, string>();
+  const { data: usuarios, error } = await supabase.rpc('usuarios_por_comercial');
+  if (!error && usuarios) {
+    for (const u of usuarios as { comercial_id: string; email: string | null; nombre: string | null }[]) {
+      usuarioPorCartera.set(u.comercial_id, u.email || u.nombre || '');
+    }
+  }
+
+  const grupos = new Map<string, string[]>();
+  for (const c of filas) {
+    const etiqueta = usuarioPorCartera.get(c.id) || c.nombre || '—';
+    const ids = grupos.get(etiqueta) ?? [];
+    ids.push(c.id);
+    grupos.set(etiqueta, ids);
+  }
+
+  return [...grupos.entries()]
+    .map(([nombre, ids]) => ({ id: ids.join(','), nombre }))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 }
