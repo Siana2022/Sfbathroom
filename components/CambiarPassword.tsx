@@ -22,13 +22,20 @@ export default function CambiarPassword({ email }: { email: string | null }) {
       setError('Las contraseñas no coinciden.');
       return;
     }
+    if (!actual) {
+      setError('Escribe tu contraseña actual.');
+      return;
+    }
     startTransition(async () => {
-      if (actual && email) {
-        const { error: e } = await supabase.auth.signInWithPassword({ email, password: actual });
-        if (e) {
-          setError('La contraseña actual no es correcta.');
-          return;
-        }
+      if (!email) {
+        setError('No se pudo leer tu correo. Vuelve a entrar.');
+        return;
+      }
+      // Se comprueba la contraseña actual antes de cambiarla.
+      const { error: eActual } = await supabase.auth.signInWithPassword({ email, password: actual });
+      if (eActual) {
+        setError('La contraseña actual no es correcta.');
+        return;
       }
       const { error: e } = await supabase.auth.updateUser({ password: nueva });
       if (e) setError(e.message);
