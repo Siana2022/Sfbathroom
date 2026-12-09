@@ -75,6 +75,7 @@ export default function AgendaComercial({
   const [fecha, setFecha] = useState(hoy);
   const [hora, setHora] = useState('');
   const [clienteId, setClienteId] = useState(clienteInicial ?? '');
+  const [nombrePotencial, setNombrePotencial] = useState('');
   const [asunto, setAsunto] = useState('');
   const [tipo, setTipo] = useState('presencial');
   const [notas, setNotas] = useState('');
@@ -112,6 +113,8 @@ export default function AgendaComercial({
   }, [mes]);
 
   const puedeCrear = datos.esComercial && datos.comercialId;
+  const POTENCIAL = '__potencial__';
+  const esPotencial = clienteId === POTENCIAL;
   const clienteSel = datos.clientes.find((c) => c.id === clienteId);
   const [contactos, setContactos] = useState<{ id: string; nombre: string; cargo: string | null; telefono: string | null; email: string | null; esPrincipal: boolean }[]>([]);
   const [contactoId, setContactoId] = useState('');
@@ -121,7 +124,7 @@ export default function AgendaComercial({
 
   useEffect(() => {
     let cancelado = false;
-    if (!clienteId) {
+    if (!clienteId || clienteId === POTENCIAL) {
       setContactos([]);
       setContactoId('');
       return;
@@ -240,13 +243,18 @@ export default function AgendaComercial({
 
   async function crear() {
     if (!datos.comercialId || !clienteId || !asunto.trim() || !fecha) return;
+    if (esPotencial && !nombrePotencial.trim()) {
+      setError('Escribe el nombre del cliente potencial.');
+      return;
+    }
     setError(null);
     startTransition(async () => {
       const contacto = contactos.find((c) => c.id === contactoId) ?? null;
       const { error: e } = await supabase.from('agenda').insert({
         empresa_id: clienteSel?.empresaId ?? datos.empresaId,
         comercial_id: datos.comercialId,
-        cliente_id: clienteId,
+        cliente_id: esPotencial ? null : clienteId,
+        cliente_potencial: esPotencial ? nombrePotencial.trim() : null,
         contacto_id: contacto?.id ?? null,
         contacto_nombre: contacto?.nombre ?? null,
         contacto_telefono: contacto?.telefono ?? null,
@@ -262,6 +270,7 @@ export default function AgendaComercial({
         setAsunto('');
         setNotas('');
         setClienteId('');
+        setNombrePotencial('');
         router.refresh();
       }
     });
@@ -310,13 +319,27 @@ export default function AgendaComercial({
             <div style={{ minWidth: 260 }}>
               <SelectorBuscable
                 etiqueta="Cliente *"
-                opciones={datos.clientes.map((c) => ({ id: c.id, nombre: c.nombre }))}
+                opciones={[
+                  { id: POTENCIAL, nombre: 'CLIENTE POTENCIAL' },
+                  ...datos.clientes.map((c) => ({ id: c.id, nombre: c.nombre })),
+                ]}
                 valor={clienteId}
                 onChange={(id) => setClienteId(id ?? '')}
                 textoTodos="—"
                 placeholder="Escribe el nombre…"
               />
             </div>
+            {esPotencial ? (
+              <label className="campo-filtro" style={{ minWidth: 220 }}>
+                Nombre *
+                <input
+                  type="text"
+                  value={nombrePotencial}
+                  onChange={(e) => setNombrePotencial(e.target.value)}
+                  placeholder="Nombre del cliente potencial"
+                />
+              </label>
+            ) : null}
             <label className="campo-filtro">
               Tipo
               <select value={tipo} onChange={(e) => setTipo(e.target.value)}>
@@ -453,7 +476,7 @@ export default function AgendaComercial({
           />
           {error ? <p className="nota" style={{ color: 'var(--rojo)' }}>{error}</p> : null}
           <div style={{ marginTop: 10 }}>
-            <button type="button" className="boton" onClick={crear} disabled={pending || !asunto.trim() || !clienteId}>
+            <button type="button" className="boton" onClick={crear} disabled={pending || !asunto.trim() || !clienteId || (esPotencial && !nombrePotencial.trim())}>
               {pending ? 'Guardando…' : 'Añadir reunión'}
             </button>
           </div>
