@@ -71,10 +71,20 @@ export async function PATCH(req: NextRequest) {
     id?: string;
     rol?: string;
     comercialIds?: string[];
+    email?: string;
   };
   if (!body.id) return NextResponse.json({ error: 'Falta el usuario.' }, { status: 400 });
 
   const admin = createServiceClient();
+
+  // Cambio de correo de acceso (opcional).
+  const email = String(body.email ?? '').trim().toLowerCase();
+  if (email) {
+    if (!email.includes('@')) return NextResponse.json({ error: 'Email no válido.' }, { status: 400 });
+    const { error: eEmail } = await admin.auth.admin.updateUserById(body.id, { email, email_confirm: true });
+    if (eEmail) return NextResponse.json({ error: eEmail.message }, { status: 400 });
+  }
+
   const ids = Array.isArray(body.comercialIds) ? body.comercialIds.filter(Boolean) : [];
   const { error } = await admin
     .from('profiles')

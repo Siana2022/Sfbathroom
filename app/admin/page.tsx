@@ -30,14 +30,15 @@ export default async function AdminPage() {
   const { data: usuariosRaw, error } = await supabase.rpc('admin_listar_usuarios');
   const usuarios = (usuariosRaw ?? []) as UsuarioAdmin[];
 
-  const { data: comercialesRaw } = await supabase
-    .from('comerciales')
-    .select('id, nombre')
-    .eq('activo', true)
-    .order('nombre');
-  const comerciales = ((comercialesRaw ?? []) as { id: string; nombre: string }[]).filter((c) =>
-    esComercialValido(c.nombre),
-  );
+  // Con la empresa: el mismo comercial existe en las tres y hay que poder distinguirlo.
+  const [{ data: comercialesRaw }, { data: empresasRaw }] = await Promise.all([
+    supabase.from('comerciales').select('id, nombre, empresa_id').eq('activo', true).order('nombre'),
+    supabase.from('empresas').select('id, codigo'),
+  ]);
+  const codigoEmpresa = new Map(((empresasRaw ?? []) as { id: string; codigo: string }[]).map((e) => [e.id, e.codigo]));
+  const comerciales = ((comercialesRaw ?? []) as { id: string; nombre: string; empresa_id: string | null }[])
+    .filter((c) => esComercialValido(c.nombre))
+    .map((c) => ({ id: c.id, nombre: c.nombre, empresa: c.empresa_id ? codigoEmpresa.get(c.empresa_id) ?? null : null }));
 
   const { data: pcRaw } = await supabase.from('profiles_comerciales').select('profile_id, comercial_id');
   const asignaciones: Record<string, string[]> = {};
