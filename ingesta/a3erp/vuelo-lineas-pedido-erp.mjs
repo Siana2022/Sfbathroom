@@ -28,6 +28,9 @@ const arg = (n) => {
 };
 const soloEmpresa = arg('--empresa');
 const desde = arg('--desde');
+const dias = arg('--dias');
+const desdeDias = dias ? new Date(Date.now() - Number(dias) * 86400000).toISOString().slice(0, 10) : undefined;
+const desdeEfectivo = desde ?? desdeDias;
 const PEDIDOS_POR_LOTE = 200;
 
 if (!entorno.MSSQL_HOST || !entorno.SUPABASE_URL || !entorno.SUPABASE_SERVICE_ROLE_KEY) {
@@ -69,7 +72,7 @@ async function main() {
     const empresas = soloEmpresa ? a3.empresas.filter((e) => e.codigo === soloEmpresa) : a3.empresas;
     for (const e of empresas) {
       const base = `[${e.base}]`;
-      const filtro = desde ? `AND l.FECHA >= '${desde}'` : '';
+      const filtro = desdeEfectivo ? `AND l.FECHA >= '${desdeEfectivo}'` : '';
       const sql = `
         SELECT l.IDPEDV, l.CODART, l.DESCLIN, l.UNIDADES, l.UNISERVIDA, l.PRECIO, l.DESC1,
                l.LOTE, l.NUMLINPED, l.ORIGENPRECIO

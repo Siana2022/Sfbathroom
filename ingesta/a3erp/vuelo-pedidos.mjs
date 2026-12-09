@@ -49,7 +49,7 @@ function arg(nombre) {
 }
 
 const soloEmpresa = arg('--empresa');
-const desdeFijo = arg('--desde');
+const desdeFijo = arg('--desde') ?? (arg('--dias') ? new Date(Date.now() - Number(arg('--dias')) * 86400000).toISOString().slice(0, 10) : undefined);
 const lote = 500;
 
 const norm = (v) => String(v ?? '').trim();
