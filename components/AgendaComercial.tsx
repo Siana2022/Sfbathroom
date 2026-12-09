@@ -76,6 +76,7 @@ export default function AgendaComercial({
   const [hora, setHora] = useState('');
   const [clienteId, setClienteId] = useState(clienteInicial ?? '');
   const [nombrePotencial, setNombrePotencial] = useState('');
+  const [empresaPotencial, setEmpresaPotencial] = useState('');
   const [asunto, setAsunto] = useState('');
   const [tipo, setTipo] = useState('presencial');
   const [notas, setNotas] = useState('');
@@ -116,6 +117,10 @@ export default function AgendaComercial({
   const POTENCIAL = '__potencial__';
   const esPotencial = clienteId === POTENCIAL;
   const clienteSel = datos.clientes.find((c) => c.id === clienteId);
+  // Empresa de la reunión: la del cliente, o la que se elija para un potencial.
+  const empresaReunion = esPotencial
+    ? empresaPotencial || datos.empresas[0]?.id || datos.empresaId
+    : (clienteSel?.empresaId ?? datos.empresaId);
   const [contactos, setContactos] = useState<{ id: string; nombre: string; cargo: string | null; telefono: string | null; email: string | null; esPrincipal: boolean }[]>([]);
   const [contactoId, setContactoId] = useState('');
   const [refetch, setRefetch] = useState(0);
@@ -251,7 +256,7 @@ export default function AgendaComercial({
     startTransition(async () => {
       const contacto = contactos.find((c) => c.id === contactoId) ?? null;
       const { error: e } = await supabase.from('agenda').insert({
-        empresa_id: clienteSel?.empresaId ?? datos.empresaId,
+        empresa_id: empresaReunion,
         comercial_id: datos.comercialId,
         cliente_id: esPotencial ? null : clienteId,
         cliente_potencial: esPotencial ? nombrePotencial.trim() : null,
@@ -329,6 +334,16 @@ export default function AgendaComercial({
                 placeholder="Escribe el nombre…"
               />
             </div>
+            {esPotencial ? (
+              <label className="campo-filtro" style={{ minWidth: 160 }}>
+                Empresa *
+                <select value={empresaReunion} onChange={(e) => setEmpresaPotencial(e.target.value)}>
+                  {datos.empresas.map((emp) => (
+                    <option key={emp.id} value={emp.id}>{emp.codigo}</option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
             {esPotencial ? (
               <label className="campo-filtro" style={{ minWidth: 220 }}>
                 Nombre *
