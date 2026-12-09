@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { hoyComoFecha } from '@/lib/fechas';
 import { createClient } from '@/lib/supabase/server';
 import { getEmpresaPorCodigo } from '@/lib/datos/facturacion';
 import { getUsuario } from '@/lib/datos/role';
@@ -332,7 +333,7 @@ export async function getAlertasComercial(codigoEmpresa: string): Promise<Alerta
   if (esComercial && comercialIds.length === 0) return vacio(comercialId);
   if (comercialIds.length === 0) return vacio(comercialId);
 
-  const hoy = new Date();
+  const hoy = hoyComoFecha();
   const alertas = await calcularAlertasComercial(supabase, {
     empresaId: empresa.id,
     codigoEmpresa,
@@ -369,7 +370,7 @@ export async function getAlertasComercialTodas(): Promise<{
   }
 
   const { EMPRESAS } = await import('@/lib/empresas');
-  const hoy = new Date();
+  const hoy = hoyComoFecha();
   const contexto = {
     comercialIds: usuario.comercialIds,
     anio: hoy.getFullYear(),

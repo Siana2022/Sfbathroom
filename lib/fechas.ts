@@ -38,10 +38,22 @@ export function sumarDiasHabiles(iso: string, dias: number): string {
   return new Date(t).toISOString().slice(0, 10);
 }
 
-/** Fecha de hoy en formato ISO, en la zona horaria del servidor. */
+/**
+ * Fecha de hoy en formato ISO, en la zona horaria del negocio (Europe/Madrid).
+ *
+ * El servidor de Vercel corre en UTC: entre las 00:00 y las 02:00 de Madrid,
+ * `toISOString()` devuelve el día anterior y los plazos salían un día cortos.
+ */
 export function hoyISO(): string {
-  const d = new Date();
-  const mes = String(d.getMonth() + 1).padStart(2, '0');
-  const dia = String(d.getDate()).padStart(2, '0');
-  return `${d.getFullYear()}-${mes}-${dia}`;
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Madrid',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
+/** «Hoy» como Date a mediodía UTC: al pasarlo a ISO da la fecha de Madrid. */
+export function hoyComoFecha(): Date {
+  return new Date(`${hoyISO()}T12:00:00Z`);
 }

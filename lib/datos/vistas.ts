@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { hoyComoFecha } from '@/lib/fechas';
 import { getPresupuesto } from '@/lib/datos/presupuesto';
 import { getEmpresaPorCodigo } from '@/lib/datos/facturacion';
 import { filtrarPorIds, getFacturaIdsFiltradas, type Filtros } from '@/lib/datos/filtros';
@@ -38,7 +39,7 @@ export async function getVistasTemporales(codigoEmpresa: string, anio: number, f
   const supabase = createClient();
   const empresa = await getEmpresaPorCodigo(codigoEmpresa);
 
-  const hoy = new Date();
+  const hoy = hoyComoFecha();
   const hoyIso = hoy.toISOString().slice(0, 10);
   const desdeIso = new Date(Date.now() - 395 * DIA_MS).toISOString().slice(0, 10);
 

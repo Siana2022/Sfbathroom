@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { hoyISO } from '@/lib/fechas';
 import { getUsuario } from '@/lib/datos/role';
 
 export type ItemDia = {
@@ -28,7 +29,7 @@ export async function getMiDiaHoy(): Promise<MiDiaHoy | null> {
   if (!usuario) return null;
 
   const supabase = createClient();
-  const hoy = new Date().toISOString().slice(0, 10);
+  const hoy = hoyISO();
 
   const { data: comercial } = usuario.comercialId
     ? await supabase.from('comerciales').select('nombre').eq('id', usuario.comercialId).maybeSingle()

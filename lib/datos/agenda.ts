@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { hoyISO } from '@/lib/fechas';
 import { getEmpresaPorCodigo } from '@/lib/datos/facturacion';
 import { todasLasFilas, TAMANO_PAGINA } from '@/lib/datos/query';
 import { getUsuario } from '@/lib/datos/role';
@@ -366,7 +367,7 @@ export async function getAgendaResumen(
 }> {
   const supabase = createClient();
   const empresa = await getEmpresaPorCodigo(codigoEmpresa);
-  const hoy = new Date().toISOString().slice(0, 10);
+  const hoy = hoyISO();
   const mananaISO = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
 
   const { data: filas } = await supabase
