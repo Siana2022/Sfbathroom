@@ -1,3 +1,5 @@
+import { hoyComoFecha } from '@/lib/fechas';
+
 /**
  * Proyección de cierre del año a partir de lo facturado hasta hoy.
  *
@@ -5,7 +7,7 @@
  * el real, y en los primeros días del año la extrapolación dispara.
  */
 export function proyeccionAnual(neta: number, anio: number): number | null {
-  const hoy = new Date();
+  const hoy = hoyComoFecha();
   if (anio !== hoy.getFullYear()) return null;
 
   const inicio = new Date(anio, 0, 1).getTime();

@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { hoyComoFecha } from '@/lib/fechas';
 import { todasLasFilas, TAMANO_PAGINA } from '@/lib/datos/query';
 import { getEmpresaPorCodigo } from '@/lib/datos/facturacion';
 
@@ -31,7 +32,7 @@ export async function getTesoreria(codigoEmpresa: string): Promise<TesoreriaData
         .range(desde, desde + TAMANO_PAGINA - 1),
   );
 
-  const hoy = new Date();
+  const hoy = hoyComoFecha();
   hoy.setHours(0, 0, 0, 0);
   const hoyDias = Math.floor(hoy.getTime() / DIA);
 

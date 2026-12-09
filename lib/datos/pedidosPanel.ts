@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { hoyISO } from '@/lib/fechas';
 import { getEmpresaPorCodigo } from '@/lib/datos/facturacion';
 import { EMPRESAS } from '@/lib/empresas';
 
@@ -59,7 +60,7 @@ function numero(f: Fila): string {
 async function cargarPanel(codigoEmpresa: string, anio: number, filtros?: { cliente?: string }): Promise<PedidosPanel> {
   const supabase = createClient();
   const empresa = await getEmpresaPorCodigo(codigoEmpresa);
-  const hoyISO = new Date().toISOString().slice(0, 10);
+  const hoy = hoyISO();
 
   let query = supabase
     .from('pedidos')
@@ -122,8 +123,8 @@ async function cargarPanel(codigoEmpresa: string, anio: number, filtros?: { clie
   const pedidos: PedidoOperativo[] = filas.map((f) => {
     const fecha = f.fecha_entrada ?? f.fecha ?? '';
     const diasRetraso =
-      f.fecha_prometida && f.fecha_prometida < hoyISO
-        ? Math.round((Date.parse(`${hoyISO}T00:00:00Z`) - Date.parse(`${f.fecha_prometida}T00:00:00Z`)) / DIA)
+      f.fecha_prometida && f.fecha_prometida < hoy
+        ? Math.round((Date.parse(`${hoy}T00:00:00Z`) - Date.parse(`${f.fecha_prometida}T00:00:00Z`)) / DIA)
         : null;
     return {
       id: f.id,

@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { hoyComoFecha } from '@/lib/fechas';
 import { getPresupuesto } from '@/lib/datos/presupuesto';
 import { getEmpresaPorCodigo } from '@/lib/datos/facturacion';
 import { getFacturaIdsFiltradas, filtrarPorIds } from '@/lib/datos/filtros';
@@ -286,7 +287,7 @@ async function handleDso(
   supabase: ReturnType<typeof createClient>,
   empId: string, ids: Set<string> | null,
 ): Promise<number> {
-  const hoy = new Date();
+  const hoy = hoyComoFecha();
 
   let clientes: Set<string> | null = null;
   if (ids && ids.size > 0) {

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { hoyComoFecha } from '@/lib/fechas';
 import { netaDeDocumento } from '@/lib/datos/neta';
 
 export type Anomalia = {
@@ -20,7 +21,7 @@ const UMBRAL_DSO = 60;         // días
 export async function detectarAnomalias(supabase: SupabaseClient, empresaId: string): Promise<Anomalia[]> {
   const anomalias: Anomalia[] = [];
 
-  const hoy = new Date();
+  const hoy = hoyComoFecha();
   const anio = hoy.getFullYear();
   const mesActual = hoy.getMonth(); // 0..11
   const mesCompara = mesActual - 1; // último mes completo, robusto a mitad de mes
