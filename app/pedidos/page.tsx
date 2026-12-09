@@ -6,7 +6,8 @@ import SelectorClienteUrl from '@/components/SelectorClienteUrl';
 import ChipsEmpresa from '@/components/ChipsEmpresa';
 import type { SearchParams } from '@/lib/datos/filtros';
 import { EMPRESAS_COMERCIAL, etiquetaEmpresaComercial } from '@/lib/empresas';
-import { getOfertas, estadoOferta, type OfertaFila } from '@/lib/datos/ofertas';
+import { getOfertas, getComercialesOfertas, estadoOferta, type OfertaFila } from '@/lib/datos/ofertas';
+import SelectorComercialUrl from '@/components/SelectorComercialUrl';
 import { eur, fecha, numero } from '@/lib/formato';
 import Kpi from '@/components/Kpi';
 import ObservacionPedido from '@/components/ObservacionPedido';
@@ -124,7 +125,11 @@ export default async function PedidosPage({ searchParams }: { searchParams: Sear
 
   // Las ofertas se acotan igual que los pedidos: chip de empresa o empresa de cabecera.
   const codigosOfertas = esComercial ? (grupo ? [...grupo.codigos] : undefined) : [empresaCookie];
-  const ofertas = await getOfertas(ANIO, codigosOfertas);
+  const comercialFiltro = !esComercial && typeof searchParams?.comercial === 'string' ? searchParams.comercial : undefined;
+  const [ofertas, comercialesOpciones] = await Promise.all([
+    getOfertas(ANIO, codigosOfertas, comercialFiltro),
+    esComercial ? Promise.resolve([]) : getComercialesOfertas(codigosOfertas),
+  ]);
 
   const conEmpresa = esComercial && d.pendientes.some((p) => p.empresa);
 
@@ -191,6 +196,8 @@ export default async function PedidosPage({ searchParams }: { searchParams: Sear
       ) : null}
 
       <SelectorClienteUrl valor={clienteId} />
+
+      {esComercial ? null : <SelectorComercialUrl opciones={comercialesOpciones} valor={comercialFiltro} />}
 
       <div className="card">
         <h2>Ofertas {ANIO}</h2>

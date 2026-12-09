@@ -69,10 +69,14 @@ export type OfertasPanel = {
 };
 
 /**
- * Ofertas del ejercicio, acotadas por RLS y por las empresas indicadas
- * (`codigos`). Si no se pasa, las visibles por el rol.
+ * Ofertas del ejercicio, acotadas por RLS, por las empresas indicadas
+ * (`codigos`) y por comercial. Si no se pasan, las visibles por el rol.
  */
-export async function getOfertas(anio: number, codigos?: string[]): Promise<OfertasPanel> {
+export async function getOfertas(
+  anio: number,
+  codigos?: string[],
+  comercialId?: string,
+): Promise<OfertasPanel> {
   const supabase = createClient();
 
   let idsEmpresa: string[] | null = null;
@@ -108,6 +112,7 @@ export async function getOfertas(anio: number, codigos?: string[]): Promise<Ofer
       .gte('fecha', `${anio}-01-01`)
       .lte('fecha', `${anio}-12-31`);
     if (idsEmpresa) q = q.in('empresa_id', idsEmpresa);
+    if (comercialId) q = q.eq('comercial_id', comercialId);
     return q.order('fecha', { ascending: false }).range(desde, desde + 999);
   });
 
@@ -137,6 +142,22 @@ export async function getOfertas(anio: number, codigos?: string[]): Promise<Ofer
     nombreCliente: f.nombre_cliente,
     comercial: f.comercial_id ? nombres.get(f.comercial_id) ?? null : null,
   }));
+
+  // Agrupadas por comercial: así se leen de un vistazo las de cada uno.
+  salida.sort((a, b) => {
+    const ca = a.comercial ?? 'zzz';
+    const cb = b.comercial ?? 'zzz';
+    if (ca !== cb) return ca.localeCompare(cb, 'es');
+    return (b.fecha ?? '').localeCompare(a.fecha ?? '');
+  });
+
+  // Agrupadas por comercial: así se leen de un vistazo las de cada uno.
+  salida.sort((a, b) => {
+    const ca = a.comercial ?? 'zzz';
+    const cb = b.comercial ?? 'zzz';
+    if (ca !== cb) return ca.localeCompare(cb, 'es');
+    return (b.fecha ?? '').localeCompare(a.fecha ?? '');
+  });
 
   return {
     filas: salida,
@@ -242,4 +263,22 @@ export async function getOferta(id: string): Promise<OfertaDetalle | null> {
       importe: l.importe,
     })),
   };
+}
+
+
+
+/** Comerciales con ofertas visibles, para el filtro del administrador. */
+export async function getComercialesOfertas(codigos?: string[]): Promise<{ id: string; nombre: string }[]> {
+  const supabase = createClient();
+  let q = supabase.from('comerciales').select('id, nombre, empresa_id');
+  if (codigos && codigos.length > 0) {
+    const { data: empresas } = await supabase.from('empresas').select('id').in('codigo', codigos);
+    const ids = ((empresas ?? []) as { id: string }[]).map((e) => e.id);
+    if (ids.length === 0) return [];
+    q = q.in('empresa_id', ids);
+  }
+  const { data } = await q.order('nombre', { ascending: true });
+  return ((data ?? []) as { id: string; nombre: string | null }[])
+    .map((c) => ({ id: c.id, nombre: c.nombre ?? '—' }))
+    .filter((c, i, arr) => arr.findIndex((x) => x.nombre === c.nombre) === i);
 }
