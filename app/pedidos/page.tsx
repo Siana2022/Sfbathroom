@@ -204,26 +204,38 @@ export default async function PedidosPage({ searchParams }: { searchParams: Sear
           <Kpi etiqueta="Servidas" valor={numero(servidas.length)} nota={eur(importeServidas)} />
           <Kpi etiqueta="Rechazadas y anuladas" valor={numero(rechazadas.length)} nota={eur(importeRechazadas)} />
         </ul>
+      </div>
 
+      <div className="card">
         <details open>
-          <summary style={{ cursor: 'pointer', fontSize: 16, fontWeight: 600, padding: '10px 0' }}>
-            Pendientes ({pendientes.length})
+          <summary style={{ cursor: 'pointer', listStyle: 'none', display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span style={{ fontSize: 16 }}>▸</span>
+            <h2 style={{ margin: 0 }}>Ofertas pendientes ({pendientes.length})</h2>
           </summary>
-          {pendientes.length === 0 ? (
-            <p style={{ color: 'var(--muted)' }}>Sin ofertas pendientes en el ejercicio.</p>
-          ) : (
-            <TablaOfertas filas={pendientes} esComercial={esComercial} />
-          )}
+          <div style={{ marginTop: 12 }}>
+            {pendientes.length === 0 ? (
+              <p style={{ color: 'var(--muted)' }}>Sin ofertas pendientes en el ejercicio.</p>
+            ) : (
+              <TablaOfertas filas={pendientes} esComercial={esComercial} />
+            )}
+          </div>
         </details>
+      </div>
 
-        {cerradas.length > 0 ? (
-          <details style={{ marginTop: 14 }}>
-            <summary style={{ cursor: 'pointer', color: 'var(--muted)', fontSize: 14, padding: '8px 0' }}>
-              Servidas, cerradas y anuladas ({cerradas.length})
-            </summary>
-            <TablaOfertas filas={cerradas} esComercial={esComercial} />
-          </details>
-        ) : null}
+      <div className="card">
+        <details>
+          <summary style={{ cursor: 'pointer', listStyle: 'none', display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span style={{ fontSize: 16 }}>▸</span>
+            <h2 style={{ margin: 0 }}>Ofertas servidas, cerradas y anuladas ({cerradas.length})</h2>
+          </summary>
+          <div style={{ marginTop: 12 }}>
+            {cerradas.length === 0 ? (
+              <p style={{ color: 'var(--muted)' }}>Sin ofertas cerradas en el ejercicio.</p>
+            ) : (
+              <TablaOfertas filas={cerradas} esComercial={esComercial} />
+            )}
+          </div>
+        </details>
       </div>
 
       <h2>Pedidos</h2>
