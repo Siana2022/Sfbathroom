@@ -6,7 +6,7 @@ import SelectorClienteUrl from '@/components/SelectorClienteUrl';
 import ChipsEmpresa from '@/components/ChipsEmpresa';
 import type { SearchParams } from '@/lib/datos/filtros';
 import { EMPRESAS_COMERCIAL, etiquetaEmpresaComercial } from '@/lib/empresas';
-import { getOfertas, esOfertaPendiente, type OfertaFila } from '@/lib/datos/ofertas';
+import { getOfertas, estadoOferta, type OfertaFila } from '@/lib/datos/ofertas';
 import { eur, fecha, numero } from '@/lib/formato';
 import Kpi from '@/components/Kpi';
 import ObservacionPedido from '@/components/ObservacionPedido';
@@ -34,6 +34,19 @@ function Lineas({ lineas }: { lineas: PedidoOperativo['lineas'] }) {
 
 function Vacio({ children }: { children: string }) {
   return <p style={{ color: 'var(--muted)' }}>{children}</p>;
+}
+
+const COLOR_ESTADO: Record<string, string> = {
+  ok: 'var(--verde, #2e7d32)',
+  aviso: 'var(--naranja, #b26a00)',
+  critico: 'var(--rojo, #c62828)',
+  neutro: 'var(--muted)',
+};
+
+/** Etiqueta legible del estado de la oferta. */
+function EstadoOfertaBadge({ estado, situacion }: { estado: string | null; situacion: string | null }) {
+  const e = estadoOferta({ estado, situacion });
+  return <span style={{ color: COLOR_ESTADO[e.tono], fontWeight: 600, whiteSpace: 'nowrap' }}>{e.texto}</span>;
 }
 
 /** Tabla de ofertas con sus totales, reutilizada en pendientes y cerradas. */
@@ -68,7 +81,7 @@ function TablaOfertas({ filas, esComercial }: { filas: OfertaFila[]; esComercial
               <td>{o.serie ?? '—'}</td>
               <td>{o.numero ?? '—'}</td>
               <td>{o.nombreCliente ?? '—'}</td>
-              <td>{o.situacion ?? o.estado ?? '—'}</td>
+              <td><EstadoOfertaBadge estado={o.estado} situacion={o.situacion} /></td>
               <td className="td-num">{eur(o.base ?? 0)}</td>
               <td className="td-num">{eur(o.total ?? 0)}</td>
               <td className="td-num">{eur(o.totalDocumento ?? 0)}</td>
@@ -143,8 +156,8 @@ export default async function PedidosPage({ searchParams }: { searchParams: Sear
     },
   ];
 
-  const pendientes = ofertas.filas.filter(esOfertaPendiente);
-  const cerradas = ofertas.filas.filter((o) => !esOfertaPendiente(o));
+  const pendientes = ofertas.filas.filter((o) => !estadoOferta(o).cerrada);
+  const cerradas = ofertas.filas.filter((o) => estadoOferta(o).cerrada);
 
   return (
     <div>

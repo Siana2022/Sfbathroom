@@ -18,22 +18,47 @@ export type OfertaFila = {
   comercial: string | null;
 };
 
-/**
- * Estados que A3ERP usa para dar una oferta por cerrada. Se comparan en
- * mayúsculas y también por texto, porque el ERP mezcla códigos y descripciones.
- */
-const ESTADOS_CERRADOS = new Set([
-  'S', 'C', 'R', 'F',
-  'SERVIDA', 'SERVIDO', 'CERRADA', 'CERRADO', 'RECHAZADA', 'RECHAZADO',
-  'ANULADA', 'ANULADO', 'FACTURADA', 'FACTURADO', 'ACEPTADA', 'ACEPTADO',
-]);
+export type TonoEstado = 'ok' | 'aviso' | 'critico' | 'neutro';
 
-/** ¿La oferta sigue viva? Las cerradas van a la tabla desplegable. */
-export function esOfertaPendiente(o: { estado: string | null; situacion: string | null }): boolean {
-  const clave = (o.situacion ?? o.estado ?? '').trim().toUpperCase();
-  if (!clave) return true;
-  if (/ANU|RECHAZ|SERVID|CERRAD|FACTUR/.test(clave)) return false;
-  return !ESTADOS_CERRADOS.has(clave);
+export type EstadoOferta = {
+  /** Etiqueta legible para la tabla. */
+  texto: string;
+  tono: TonoEstado;
+  /** Si va al desplegable de cerradas. */
+  cerrada: boolean;
+};
+
+/**
+ * Traduce los códigos de A3ERP (vistos en producción):
+ *
+ *   estado:    AC aceptada · PA pendiente · RE rechazada
+ *   situacion: SERVIDO (totalmente/parcial/con anulaciones) ·
+ *              PENDIENTE (parcial/con anulaciones) · ANULADO
+ */
+export function estadoOferta(o: { estado: string | null; situacion: string | null }): EstadoOferta {
+  const est = (o.estado ?? '').trim().toUpperCase();
+  const sit = (o.situacion ?? '').trim().toUpperCase();
+
+  if (est === 'RE' || sit.includes('RECHAZ')) {
+    return { texto: 'Rechazada', tono: 'critico', cerrada: true };
+  }
+  if (sit.includes('ANULAD')) {
+    return { texto: 'Anulada', tono: 'neutro', cerrada: true };
+  }
+  if (sit.includes('SERVID')) {
+    return {
+      texto: sit.includes('CON ANULACIONES') ? 'Servida con anulaciones' : 'Servida',
+      tono: 'ok',
+      cerrada: true,
+    };
+  }
+  if (sit.includes('PARCIAL')) {
+    return { texto: 'Pendiente parcial', tono: 'aviso', cerrada: false };
+  }
+  if (est === 'AC') {
+    return { texto: 'Aceptada, sin servir', tono: 'ok', cerrada: false };
+  }
+  return { texto: 'Pendiente', tono: 'aviso', cerrada: false };
 }
 
 export type OfertasPanel = {
