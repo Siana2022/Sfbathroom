@@ -18,6 +18,24 @@ export type OfertaFila = {
   comercial: string | null;
 };
 
+/**
+ * Estados que A3ERP usa para dar una oferta por cerrada. Se comparan en
+ * mayúsculas y también por texto, porque el ERP mezcla códigos y descripciones.
+ */
+const ESTADOS_CERRADOS = new Set([
+  'S', 'C', 'R', 'F',
+  'SERVIDA', 'SERVIDO', 'CERRADA', 'CERRADO', 'RECHAZADA', 'RECHAZADO',
+  'ANULADA', 'ANULADO', 'FACTURADA', 'FACTURADO', 'ACEPTADA', 'ACEPTADO',
+]);
+
+/** ¿La oferta sigue viva? Las cerradas van a la tabla desplegable. */
+export function esOfertaPendiente(o: { estado: string | null; situacion: string | null }): boolean {
+  const clave = (o.situacion ?? o.estado ?? '').trim().toUpperCase();
+  if (!clave) return true;
+  if (/ANU|RECHAZ|SERVID|CERRAD|FACTUR/.test(clave)) return false;
+  return !ESTADOS_CERRADOS.has(clave);
+}
+
 export type OfertasPanel = {
   filas: OfertaFila[];
   base: number;
