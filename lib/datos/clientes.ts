@@ -4,7 +4,7 @@ import { filtrarPorIds, getFacturaIdsFiltradas, hayFiltros, type Filtros } from 
 import { lineasPorFacturas } from '@/lib/datos/lineas';
 import { enLotes, todasLasFilas, TAMANO_PAGINA } from '@/lib/datos/query';
 import { ventasFacturasRangoRpc } from '@/lib/datos/ventas';
-import { memo } from '@/lib/perf/memo';
+import { memo, memoDiario } from '@/lib/perf/memo';
 import { getUsuario } from '@/lib/datos/role';
 
 export type ClienteActividad = {
@@ -87,7 +87,7 @@ const DIA = 86400000;
 export async function getClientes(codigoEmpresa: string, anio: number, filtros?: Filtros): Promise<ClientesData> {
   const usuario = await getUsuario();
   const clave = `clientes:${usuario?.id ?? 'anon'}:${codigoEmpresa}:${anio}:${JSON.stringify(filtros ?? {})}`;
-  return memo(clave, () => calcularClientes(codigoEmpresa, anio, filtros), 5 * 60 * 1000);
+  return memo(clave, () => calcularClientes(codigoEmpresa, anio, filtros), 30 * 60 * 1000);
 }
 
 async function calcularClientes(codigoEmpresa: string, anio: number, filtros?: Filtros): Promise<ClientesData> {
@@ -565,6 +565,17 @@ export async function getClientesFusionados(anio: number, filtros?: Filtros): Pr
 /** Todos los clientes visibles (RLS) para el desplegable con búsqueda. */
 export async function getClientesParaSelector(codigosEmpresa: string[]): Promise<{ id: string; nombre: string }[]> {
   const supabase = createClient();
+  const usuario = await getUsuario();
+  // Se cachea aparte: la lista cambia poco y son miles de filas.
+  return memoDiario(`opcionesClientes:${usuario?.id ?? 'anon'}:${[...codigosEmpresa].sort().join(',')}`, () =>
+    leerClientesParaSelector(supabase, codigosEmpresa),
+  );
+}
+
+async function leerClientesParaSelector(
+  supabase: ReturnType<typeof createClient>,
+  codigosEmpresa: string[],
+): Promise<{ id: string; nombre: string }[]> {
   const ids: string[] = [];
   for (const codigo of codigosEmpresa) {
     const empresa = await getEmpresaPorCodigo(codigo);

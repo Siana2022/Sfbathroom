@@ -1,9 +1,7 @@
 import { cookies } from 'next/headers';
 import { getUsuario } from '@/lib/datos/role';
 import { getPedidosPanel, getPedidosPanelFusionado, type PedidoOperativo } from '@/lib/datos/pedidosPanel';
-import { getClientesParaSelector } from '@/lib/datos/clientes';
 import SelectorClienteUrl from '@/components/SelectorClienteUrl';
-import { EMPRESAS } from '@/lib/empresas';
 import type { SearchParams } from '@/lib/datos/filtros';
 import { eur, fecha, numero } from '@/lib/formato';
 import Kpi from '@/components/Kpi';
@@ -40,12 +38,9 @@ export default async function PedidosPage({ searchParams }: { searchParams: Sear
   const clienteId = typeof searchParams?.cliente === 'string' ? searchParams.cliente : undefined;
   const empresaCookie = cookies().get('sfb_empresa')?.value ?? 'SF';
 
-  const [d, opcionesClientes] = await Promise.all([
-    esComercial
-      ? getPedidosPanelFusionado(ANIO, { cliente: clienteId })
-      : getPedidosPanel(empresaCookie, ANIO, { cliente: clienteId }),
-    getClientesParaSelector(esComercial ? EMPRESAS.map((e) => e.codigo) : [empresaCookie]),
-  ]);
+  const d = esComercial
+    ? await getPedidosPanelFusionado(ANIO, { cliente: clienteId })
+    : await getPedidosPanel(empresaCookie, ANIO, { cliente: clienteId });
 
   const conEmpresa = esComercial && d.pendientes.some((p) => p.empresa);
 
@@ -88,7 +83,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Sear
         está programado y lo que ya va fuera de plazo.
       </p>
 
-      <SelectorClienteUrl opciones={opcionesClientes} valor={clienteId} />
+      <SelectorClienteUrl valor={clienteId} />
 
       <ul className="grid-kpis">
         <Kpi

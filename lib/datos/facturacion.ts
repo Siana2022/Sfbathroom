@@ -661,5 +661,5 @@ function agruparComerciales(filas: Omit<RankingComercial, 'secciones'>[]): Ranki
 export async function getFacturacion(codigoEmpresa: string, anio: number, filtros?: Filtros): Promise<FacturacionData> {
   const usuario = await getUsuario();
   const clave = `getFacturacion:${usuario?.id ?? 'anon'}:${codigoEmpresa}:${anio}:${JSON.stringify(filtros ?? {})}`;
-  return memo(clave, () => calcular_getFacturacion(codigoEmpresa, anio, filtros), 5 * 60 * 1000);
+  return memo(clave, () => calcular_getFacturacion(codigoEmpresa, anio, filtros), 30 * 60 * 1000);
 }

@@ -10,6 +10,8 @@ type Props = {
   etiqueta: string;
   textoTodos?: string;
   placeholder?: string;
+  /** Aviso al abrir el desplegable (para cargar opciones bajo demanda). */
+  onAbrir?: () => void;
 };
 
 function normalizar(s: string): string {
@@ -28,6 +30,7 @@ export default function SelectorBuscable({
   etiqueta,
   textoTodos = 'Todos',
   placeholder = 'Buscar…',
+  onAbrir,
 }: Props) {
   const [abierto, setAbierto] = useState(false);
   const [busqueda, setBusqueda] = useState('');
@@ -72,6 +75,7 @@ export default function SelectorBuscable({
     if (!abierto) {
       if (e.key === 'ArrowDown' || e.key === 'Enter') {
         e.preventDefault();
+        onAbrir?.();
         setAbierto(true);
       }
       return;
@@ -109,6 +113,7 @@ export default function SelectorBuscable({
             if (!abierto) setAbierto(true);
           }}
           onFocus={() => {
+            onAbrir?.();
             setAbierto(true);
             setBusqueda('');
             setResaltado(0);

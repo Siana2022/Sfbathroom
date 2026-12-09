@@ -112,6 +112,8 @@ async function clientesConDocumentos(
 export async function getOpcionesFiltros(
   codigoEmpresa: string,
   scopeClientes?: ScopeClientes,
+  /** false para páginas con selector de cliente bajo demanda (ahorra traer miles). */
+  incluirClientes = true,
 ): Promise<OpcionesFiltros> {
   const supabase = createClient();
   const empresa = await getEmpresaPorCodigo(codigoEmpresa);
@@ -133,7 +135,9 @@ export async function getOpcionesFiltros(
     .map((m) => ({ id: m.id, nombre: m.nombre === 'STARBATH' ? 'STARBATH' : nombreEmpresa }));
 
   const [clientes, comerciales, articulosFam] = await Promise.all([
-    todasLasFilas<{ id: string; nombre: string }>((desde) =>
+    !incluirClientes
+      ? Promise.resolve([] as { id: string; nombre: string }[])
+      : todasLasFilas<{ id: string; nombre: string }>((desde) =>
       supabase
         .from('clientes')
         .select('id, nombre')

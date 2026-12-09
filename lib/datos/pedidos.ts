@@ -379,7 +379,7 @@ async function pedidosInterno(codigoEmpresa: string, anio: number, filtros?: Fil
 export async function getPedidos(codigoEmpresa: string, anio: number, filtros?: Filtros): Promise<PedidosResumen> {
   const usuario = await getUsuario();
   const clave = `getPedidos:${usuario?.id ?? 'anon'}:${codigoEmpresa}:${anio}:${JSON.stringify(filtros ?? {})}`;
-  return memo(clave, () => calcular_getPedidos(codigoEmpresa, anio, filtros), 5 * 60 * 1000);
+  return memo(clave, () => calcular_getPedidos(codigoEmpresa, anio, filtros), 30 * 60 * 1000);
 }
 
 /** Fila de pedido con la empresa de la que viene (vista fusionada). */
