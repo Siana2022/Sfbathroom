@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { getUsuario } from '@/lib/datos/role';
 import CambiarPassword from '@/components/CambiarPassword';
+import PushSuscripcion from '@/components/PushSuscripcion';
 
 export default async function MiCuentaPage() {
   const supabase = createClient();
@@ -19,6 +20,7 @@ export default async function MiCuentaPage() {
       <p style={{ color: 'var(--muted)', marginTop: 0 }}>
         {user?.email} · Rol: <strong>{p?.role ?? usuario?.rol ?? '—'}</strong>
       </p>
+      <PushSuscripcion />
       <CambiarPassword email={user?.email ?? null} />
     </div>
   );
