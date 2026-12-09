@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import Link from 'next/link';
-import { getClientes, getClientesFusionados } from '@/lib/datos/clientes';
+import { getClientes, getClientesFusionados, getClientesGrupo } from '@/lib/datos/clientes';
 import { parseFiltros, getOpcionesFiltros, type SearchParams } from '@/lib/datos/filtros';
 import { decimal, eur, numero } from '@/lib/formato';
 import KpisClientes from '@/components/KpisClientes';
@@ -8,7 +8,7 @@ import DescargarExcel from '@/components/DescargarExcel';
 import Filtros from '@/components/Filtros';
 import { ANIO_ACTUAL } from '@/lib/ejercicio';
 import { getUsuario } from '@/lib/datos/role';
-import { EMPRESAS } from '@/lib/empresas';
+import { EMPRESAS, ETIQUETA_SF_FUX } from '@/lib/empresas';
 import MotivoCliente from '@/components/MotivoCliente';
 import SelectorClienteUrl from '@/components/SelectorClienteUrl';
 import { proyeccionAnual } from '@/lib/proyeccion';
@@ -34,8 +34,19 @@ function textoCrecimiento(neta: number, previa: number): string {
   return `${v > 0 ? '+' : ''}${decimal(v)} %`;
 }
 
-/** Chips para acotar por empresa sin tocar el selector de la cabecera. */
-function ChipsEmpresa({ actual, searchParams }: { actual: string | null; searchParams: SearchParams }) {
+/**
+ * Chips para acotar por empresa sin tocar el selector de la cabecera.
+ * Para el comercial, FUX va dentro de «SF (+FUX)».
+ */
+function ChipsEmpresa({
+  actual,
+  searchParams,
+  comercial,
+}: {
+  actual: string | null;
+  searchParams: SearchParams;
+  comercial: boolean;
+}) {
   const base = new URLSearchParams();
   for (const [k, v] of Object.entries(searchParams ?? {})) {
     if (k !== 'empresa' && typeof v === 'string') base.set(k, v);
@@ -46,7 +57,16 @@ function ChipsEmpresa({ actual, searchParams }: { actual: string | null; searchP
     const qs = p.toString();
     return qs ? `/clientes?${qs}` : '/clientes';
   };
-  const opciones = [{ codigo: null as string | null, etiqueta: 'Todas' }, ...EMPRESAS.map((e) => ({ codigo: e.codigo as string | null, etiqueta: e.codigo }))];
+  const opciones: { codigo: string | null; etiqueta: string }[] = comercial
+    ? [
+        { codigo: null, etiqueta: 'Todas' },
+        { codigo: 'SF', etiqueta: ETIQUETA_SF_FUX },
+        { codigo: 'DOT', etiqueta: 'DOT' },
+      ]
+    : [
+        { codigo: null, etiqueta: 'Todas' },
+        ...EMPRESAS.map((e) => ({ codigo: e.codigo as string | null, etiqueta: e.codigo })),
+      ];
   return (
     <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
       <span style={{ fontSize: 12, color: 'var(--muted)' }}>Empresa:</span>
@@ -84,7 +104,7 @@ export default async function ClientesPage({ searchParams }: { searchParams: Sea
           ver el análisis completo (semáforo, evolución y matriz).
         </p>
 
-        <ChipsEmpresa actual={null} searchParams={searchParams} />
+        <ChipsEmpresa actual={null} searchParams={searchParams} comercial={esComercial} />
 
         <SelectorClienteUrl valor={filtros.cliente} />
 
@@ -158,10 +178,13 @@ export default async function ClientesPage({ searchParams }: { searchParams: Sea
   }
 
   const empresa = empresaParam ?? empresaCookie;
-  const [opciones, d] = await Promise.all([
+  // Comercial: «SF» agrupa SF + FUX. Dirección y administración ven una sola empresa.
+  const agrupaSf = esComercial && empresaParam === 'SF';
+  const [opciones, dBase] = await Promise.all([
     getOpcionesFiltros(empresa, undefined, false),
-    getClientes(empresa, ANIO, filtros),
+    agrupaSf ? Promise.resolve(null) : getClientes(empresa, ANIO, filtros),
   ]);
+  const d = dBase ?? (await getClientesGrupo(['SF', 'FUX'], ANIO, filtros, { codigo: 'SF', nombre: ETIQUETA_SF_FUX }));
 
   return (
     <div>
@@ -172,7 +195,7 @@ export default async function ClientesPage({ searchParams }: { searchParams: Sea
         {d.anio}.
       </p>
 
-      {esComercial ? <ChipsEmpresa actual={empresa} searchParams={searchParams} /> : null}
+      {esComercial ? <ChipsEmpresa actual={empresa} searchParams={searchParams} comercial /> : null}
 
       <SelectorClienteUrl valor={filtros.cliente} />
 

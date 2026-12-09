@@ -3,6 +3,7 @@ import { getUsuario } from '@/lib/datos/role';
 import { getPedidosPanel, getPedidosPanelFusionado, type PedidoOperativo } from '@/lib/datos/pedidosPanel';
 import SelectorClienteUrl from '@/components/SelectorClienteUrl';
 import type { SearchParams } from '@/lib/datos/filtros';
+import { etiquetaEmpresaComercial } from '@/lib/empresas';
 import { eur, fecha, numero } from '@/lib/formato';
 import Kpi from '@/components/Kpi';
 import ObservacionPedido from '@/components/ObservacionPedido';
@@ -117,7 +118,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Sear
               <tbody>
                 {t.filas.map((p) => (
                   <tr key={p.id}>
-                    {conEmpresa ? <td><span className="badge">{p.empresa}</span></td> : null}
+                    {conEmpresa ? <td><span className="badge">{etiquetaEmpresaComercial(p.empresa)}</span></td> : null}
                     {t.render(p)}
                   </tr>
                 ))}
@@ -148,7 +149,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Sear
             <tbody>
               {d.fueraPlazo.map((p) => (
                 <tr key={p.id}>
-                  {conEmpresa ? <td><span className="badge">{p.empresa}</span></td> : null}
+                  {conEmpresa ? <td><span className="badge">{etiquetaEmpresaComercial(p.empresa)}</span></td> : null}
                   <td>{p.cliente}</td>
                   <td>{p.numero}</td>
                   <td>{fecha(p.fecha)}</td>

@@ -591,3 +591,64 @@ async function leerClientesParaSelector(
       .range(desde, desde + TAMANO_PAGINA - 1),
   );
 }
+
+
+/**
+ * Vista detallada de un grupo de empresas (para el comercial: SF + FUX).
+ * Reutiliza el cálculo por empresa y fusiona el resultado.
+ */
+export async function getClientesGrupo(
+  codigos: string[],
+  anio: number,
+  filtros?: Filtros,
+  etiqueta?: { codigo: string; nombre: string },
+): Promise<ClientesData> {
+  const partes = await Promise.all(codigos.map((c) => getClientes(c, anio, filtros)));
+  const suma = (f: (d: ClientesData) => number) => partes.reduce((s, d) => s + f(d), 0);
+
+  const activosPrevio = suma((d) => d.activosPrevio);
+  const retenidos = partes.reduce((s, d) => s + ((d.retencion ?? 0) / 100) * d.activosPrevio, 0);
+
+  const familias = [...new Set(partes.flatMap((d) => d.familias))];
+
+  // La matriz son familias × clientes: se reindexa sobre la unión de familias.
+  const matriz = partes
+    .flatMap((d) =>
+      d.matriz.map((c) => ({
+        ...c,
+        compradas: familias.map((f) => c.compradas[d.familias.indexOf(f)] ?? false),
+      })),
+    )
+    .sort((a, b) => b.neta - a.neta);
+
+  return {
+    empresa: {
+      id: partes[0]?.empresa.id ?? '',
+      codigo: etiqueta?.codigo ?? partes[0]?.empresa.codigo ?? 'SF',
+      nombre: etiqueta?.nombre ?? partes[0]?.empresa.nombre ?? 'SF (+FUX)',
+    },
+    anio,
+    activos: suma((d) => d.activos),
+    netaTotal: suma((d) => d.netaTotal),
+    activosPrevio,
+    activos12m: suma((d) => d.activos12m),
+    nuevos: suma((d) => d.nuevos),
+    recuperados: suma((d) => d.recuperados),
+    perdidos: suma((d) => d.perdidos),
+    inactivos: suma((d) => d.inactivos),
+    retencion: activosPrevio > 0 ? (retenidos / activosPrevio) * 100 : null,
+    tabla: partes.flatMap((d) => d.tabla).sort((a, b) => b.neta - a.neta).slice(0, 15),
+    familias,
+    matriz,
+    semaforo: partes.flatMap((d) => d.semaforo).sort((a, b) => b.diasSin - a.diasSin).slice(0, 15),
+    noActivos: partes.flatMap((d) => d.noActivos),
+    movimiento: partes.flatMap((d) => d.movimiento).sort((a, b) => b.delta - a.delta).slice(0, 12),
+    listas: {
+      activos12m: partes.flatMap((d) => d.listas.activos12m),
+      nuevos: partes.flatMap((d) => d.listas.nuevos),
+      recuperados: partes.flatMap((d) => d.listas.recuperados),
+      inactivos: partes.flatMap((d) => d.listas.inactivos),
+      perdidos: partes.flatMap((d) => d.listas.perdidos),
+    },
+  };
+}

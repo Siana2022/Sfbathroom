@@ -13,6 +13,7 @@ import { FORMATOS } from '@/lib/datos/kpisCatalogo';
 import Kpi from '@/components/Kpi';
 import GraficoBarras, { type Barra } from '@/components/GraficoBarras';
 import { ANIO_ACTUAL } from '@/lib/ejercicio';
+import { esSfOFux, ETIQUETA_SF_FUX } from '@/lib/empresas';
 
 
 const ANIO = ANIO_ACTUAL;
@@ -47,6 +48,38 @@ export default async function Home() {
     if (dia) {
       const total = dia.pendientes.length + dia.hechos.length;
       const avance = total > 0 ? (dia.hechos.length / total) * 100 : 0;
+      // Para el comercial, SF y FUX son una sola empresa: se suman en una fila.
+      const filasEmpresa = (mix?.empresas ?? [])
+        .reduce<{ codigo: string; nombre: string; clientes: number; neta: number; objetivo: number; ranking: string; fusionada: boolean }[]>(
+          (acc, e) => {
+            const codigo = esSfOFux(e.empresa.codigo) ? 'SF' : e.empresa.codigo;
+            const encontrada = acc.find((x) => x.codigo === codigo);
+            if (encontrada) {
+              encontrada.clientes += e.clientesCargo;
+              encontrada.neta += e.neta;
+              encontrada.objetivo += e.objetivo;
+              encontrada.fusionada = true;
+            } else {
+              acc.push({
+                codigo,
+                nombre: codigo === 'SF' ? ETIQUETA_SF_FUX : e.empresa.nombre,
+                clientes: e.clientesCargo,
+                neta: e.neta,
+                objetivo: e.objetivo,
+                ranking: e.ranking ? `${e.ranking.posicion}º de ${e.ranking.total}` : '—',
+                fusionada: false,
+              });
+            }
+            return acc;
+          },
+          [],
+        )
+        .map((f) => ({
+          ...f,
+          cumplimiento: f.objetivo > 0 ? (f.neta / f.objetivo) * 100 : null,
+          ranking: f.fusionada ? '—' : f.ranking,
+        }));
+
       const fechaLarga = new Date(`${dia.fecha}T12:00:00`).toLocaleDateString('es-ES', {
         weekday: 'long',
         day: 'numeric',
@@ -166,14 +199,14 @@ export default async function Home() {
                     </tr>
                   </thead>
                   <tbody>
-                    {mix.empresas.map((e) => (
-                      <tr key={e.empresa.codigo}>
-                        <td><span className="badge">{e.empresa.codigo}</span> {e.empresa.nombre}</td>
-                        <td className="td-num">{numero(e.clientesCargo)}</td>
+                    {filasEmpresa.map((e) => (
+                      <tr key={e.codigo}>
+                        <td><span className="badge">{e.codigo}</span> {e.nombre}</td>
+                        <td className="td-num">{numero(e.clientes)}</td>
                         <td className="td-num">{eur(e.neta)}</td>
                         <td className="td-num">{e.objetivo > 0 ? eur(e.objetivo) : '—'}</td>
                         <td className="td-num">{e.cumplimiento === null ? '—' : `${decimal(e.cumplimiento)} %`}</td>
-                        <td className="td-num">{e.ranking ? `${e.ranking.posicion}º de ${e.ranking.total}` : '—'}</td>
+                        <td className="td-num">{e.ranking}</td>
                       </tr>
                     ))}
                   </tbody>
