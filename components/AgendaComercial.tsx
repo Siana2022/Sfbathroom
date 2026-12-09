@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import SelectorBuscable from '@/components/SelectorBuscable';
+import BotonEliminarReunion from '@/components/BotonEliminarReunion';
 import type { AgendaData, EventoAgenda } from '@/lib/datos/agenda';
 
 const TIPOS: { valor: string; etiqueta: string }[] = [
@@ -581,7 +582,10 @@ export default function AgendaComercial({ datos, clienteInicial }: { datos: Agen
                     <td>{e.clienteNombre ?? '—'}</td>
                     <td><EtiquetaEmpresa codigo={e.empresaCodigo} />{e.asunto}</td>
                     <td>{TIPOS.find((t) => t.valor === e.tipo)?.etiqueta ?? e.tipo}</td>
-                    <td><Link href={`/agenda/${e.id}`} className="boton">Abrir</Link></td>
+                    <td style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                      <Link href={`/agenda/${e.id}`} className="boton">Abrir</Link>
+                      <BotonEliminarReunion id={e.id} asunto={e.asunto} />
+                    </td>
                   </tr>
                 ))}
             </tbody>
@@ -615,8 +619,9 @@ export default function AgendaComercial({ datos, clienteInicial }: { datos: Agen
                   <td><EtiquetaEmpresa codigo={e.empresaCodigo} />{e.asunto}</td>
                   <td>{TIPOS.find((t) => t.valor === e.tipo)?.etiqueta ?? e.tipo}</td>
                   <td>{e.seguimiento.length}</td>
-                  <td>
+                  <td style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                     <Link href={`/agenda/${e.id}`} className="boton">Abrir</Link>
+                    <BotonEliminarReunion id={e.id} asunto={e.asunto} />
                   </td>
                 </tr>
               ))}
