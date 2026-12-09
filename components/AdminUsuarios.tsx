@@ -84,6 +84,7 @@ export default function AdminUsuarios({
   const [seleccion, setSeleccion] = useState<string[]>([]);
 
   const [editando, setEditando] = useState<{ usuario: Usuario; ids: string[] } | null>(null);
+  const [clave, setClave] = useState<{ usuario: Usuario; password: string; error: string | null } | null>(null);
 
   function crear() {
     setError(null);
@@ -103,6 +104,28 @@ export default function AdminUsuarios({
         setPassword('');
         setSeleccion([]);
         router.refresh();
+      }
+    });
+  }
+
+  function guardarClave() {
+    if (!clave) return;
+    if (clave.password.length < 8) {
+      setClave({ ...clave, error: 'Mínimo 8 caracteres.' });
+      return;
+    }
+    startTransition(async () => {
+      const res = await fetch('/api/admin/usuarios/password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: clave.usuario.id, password: clave.password }),
+      });
+      if (res.ok) {
+        setOk(`Contraseña actualizada para ${clave.usuario.email}.`);
+        setClave(null);
+      } else {
+        const j = await res.json().catch(() => ({}));
+        setClave({ ...clave, error: (j as { error?: string }).error ?? 'No se pudo cambiar.' });
       }
     });
   }
@@ -206,9 +229,12 @@ export default function AdminUsuarios({
                     </select>
                   </td>
                   <td>{ids.length} comerciales</td>
-                  <td>
+                  <td style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                     <button type="button" className="boton" onClick={() => setEditando({ usuario: u, ids })}>
                       Editar carteras
+                    </button>
+                    <button type="button" className="boton" onClick={() => setClave({ usuario: u, password: '', error: null })}>
+                      Contraseña
                     </button>
                   </td>
                 </tr>
@@ -217,6 +243,34 @@ export default function AdminUsuarios({
           </tbody>
         </table>
       </div>
+
+      {clave ? (
+        <div className="modal-fondo" onClick={() => setClave(null)} role="dialog" aria-modal="true">
+          <div className="modal-caja" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <h3 style={{ margin: 0 }}>Contraseña de {clave.usuario.email}</h3>
+              <button type="button" className="modal-cerrar" onClick={() => setClave(null)} aria-label="Cerrar">✕</button>
+            </div>
+            <p style={{ color: 'var(--muted)', fontSize: 13, margin: '6px 0 10px' }}>
+              Se fija una nueva directamente, sin correo. Mínimo 8 caracteres.
+            </p>
+            <input
+              type="text"
+              value={clave.password}
+              onChange={(e) => setClave({ ...clave, password: e.target.value, error: null })}
+              placeholder="Nueva contraseña"
+              style={{ width: '100%', padding: '8px 10px', border: '1px solid var(--border-2)', borderRadius: 8 }}
+            />
+            {clave.error ? <p style={{ color: 'var(--rojo)', fontSize: 13, margin: '6px 0 0' }}>{clave.error}</p> : null}
+            <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
+              <button type="button" className="boton boton-primario" onClick={guardarClave} disabled={pending}>
+                Guardar contraseña
+              </button>
+              <button type="button" className="boton" onClick={() => setClave(null)}>Cancelar</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {editando ? (
         <div className="modal-fondo" onClick={() => setEditando(null)} role="dialog" aria-modal="true">
