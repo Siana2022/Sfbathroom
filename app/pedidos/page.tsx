@@ -122,7 +122,9 @@ export default async function PedidosPage({ searchParams }: { searchParams: Sear
       )
     : await getPedidosPanel(empresaCookie, ANIO, { cliente: clienteId });
 
-  const ofertas = await getOfertas(ANIO);
+  // Las ofertas se acotan igual que los pedidos: chip de empresa o empresa de cabecera.
+  const codigosOfertas = esComercial ? (grupo ? [...grupo.codigos] : undefined) : [empresaCookie];
+  const ofertas = await getOfertas(ANIO, codigosOfertas);
 
   const conEmpresa = esComercial && d.pendientes.some((p) => p.empresa);
 
