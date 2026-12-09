@@ -9,6 +9,8 @@ import { EMPRESAS_COMERCIAL, etiquetaEmpresaComercial } from '@/lib/empresas';
 import { getOfertas, getComercialesOfertas, estadoOferta, type OfertaFila } from '@/lib/datos/ofertas';
 import SelectorComercialUrl from '@/components/SelectorComercialUrl';
 import { eur, fecha, numero } from '@/lib/formato';
+import TablaOfertas from '@/components/TablaOfertas';
+import { hoyISO, restarMeses } from '@/lib/fechas';
 import Kpi from '@/components/Kpi';
 import ObservacionPedido from '@/components/ObservacionPedido';
 import { ANIO_ACTUAL } from '@/lib/ejercicio';
@@ -37,78 +39,6 @@ function Vacio({ children }: { children: string }) {
   return <p style={{ color: 'var(--muted)' }}>{children}</p>;
 }
 
-/** Filas por tabla: pintar miles de <tr> es lo que más tarda. */
-const LIMITE_FILAS = 150;
-
-const COLOR_ESTADO: Record<string, string> = {
-  ok: 'var(--verde, #2e7d32)',
-  aviso: 'var(--naranja, #b26a00)',
-  critico: 'var(--rojo, #c62828)',
-  neutro: 'var(--muted)',
-};
-
-/** Etiqueta legible del estado de la oferta. */
-function EstadoOfertaBadge({ estado, situacion }: { estado: string | null; situacion: string | null }) {
-  const e = estadoOferta({ estado, situacion });
-  return <span style={{ color: COLOR_ESTADO[e.tono], fontWeight: 600, whiteSpace: 'nowrap' }}>{e.texto}</span>;
-}
-
-/** Tabla de ofertas con sus totales, reutilizada en pendientes y cerradas. */
-function TablaOfertas({ filas, esComercial }: { filas: OfertaFila[]; esComercial: boolean }) {
-  const base = filas.reduce((s, o) => s + (o.base ?? 0), 0);
-  const total = filas.reduce((s, o) => s + (o.total ?? 0), 0);
-  const totalDoc = filas.reduce((s, o) => s + (o.totalDocumento ?? 0), 0);
-
-  return (
-    <div style={{ overflowX: 'auto' }}>
-      <table className="tabla">
-        <thead>
-          <tr>
-            <th>Fecha</th>
-            <th>Serie</th>
-            <th>Nº</th>
-            <th>Cliente</th>
-            <th>Estado</th>
-            <th className="td-num">Base</th>
-            <th className="td-num">Total</th>
-            <th className="td-num">Total doc.</th>
-            <th>Mon.</th>
-            {esComercial ? null : <th>Comercial</th>}
-            <th>Cód. cliente</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {filas.map((o) => (
-            <tr key={o.id}>
-              <td>{fecha(o.fecha)}</td>
-              <td>{o.serie ?? '—'}</td>
-              <td>{o.numero ?? '—'}</td>
-              <td>{o.nombreCliente ?? '—'}</td>
-              <td><EstadoOfertaBadge estado={o.estado} situacion={o.situacion} /></td>
-              <td className="td-num">{eur(o.base ?? 0)}</td>
-              <td className="td-num">{eur(o.total ?? 0)}</td>
-              <td className="td-num">{eur(o.totalDocumento ?? 0)}</td>
-              <td>{o.moneda ?? '—'}</td>
-              {esComercial ? null : <td>{o.comercial ?? '—'}</td>}
-              <td>{o.codigoCliente ?? '—'}</td>
-              <td><Link href={`/ofertas/${o.id}`} className="boton">Abrir</Link></td>
-            </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr>
-            <th colSpan={5}>{filas.length} ofertas</th>
-            <th className="td-num">{eur(base)}</th>
-            <th className="td-num">{eur(total)}</th>
-            <th className="td-num">{eur(totalDoc)}</th>
-            <th colSpan={esComercial ? 3 : 4} />
-          </tr>
-        </tfoot>
-      </table>
-    </div>
-  );
-}
 
 export default async function PedidosPage({ searchParams }: { searchParams: SearchParams }) {
   const usuario = await getUsuario();
@@ -169,6 +99,19 @@ export default async function PedidosPage({ searchParams }: { searchParams: Sear
   const estado = (o: OfertaFila) => estadoOferta(o);
   const pendientes = ofertas.filas.filter((o) => !estado(o).cerrada);
   const cerradas = ofertas.filas.filter((o) => estado(o).cerrada);
+
+  // En la vista principal solo los últimos 4 meses; el resto, en /pedidos/ofertas.
+  const corte = restarMeses(hoyISO(), 4);
+  const recientes = (filas: OfertaFila[]) => filas.filter((o) => (o.fecha ?? '') >= corte);
+  const pendientesVista = recientes(pendientes);
+  const cerradasVista = recientes(cerradas);
+
+  const queryVerTodas = new URLSearchParams();
+  if (grupo) queryVerTodas.set('empresa', grupo.codigo);
+  if (searchParams?.comercial && typeof searchParams.comercial === 'string') {
+    queryVerTodas.set('comercial', searchParams.comercial);
+  }
+  const verTodas = `/pedidos/ofertas${queryVerTodas.toString() ? `?${queryVerTodas}` : ''}`;
   const soloPendientes = pendientes.filter((o) => (o.estado ?? '').toUpperCase() !== 'AC');
   const aceptadas = pendientes.filter((o) => (o.estado ?? '').toUpperCase() === 'AC');
   const servidas = cerradas.filter((o) => (o.situacion ?? '').toUpperCase().includes('SERVID'));
@@ -222,22 +165,17 @@ export default async function PedidosPage({ searchParams }: { searchParams: Sear
         <details open>
           <summary style={{ cursor: 'pointer', listStyle: 'none', display: 'flex', alignItems: 'center', gap: 10 }}>
             <span style={{ fontSize: 16 }}>▸</span>
-            <h2 style={{ margin: 0 }}>Ofertas pendientes ({pendientes.length})</h2>
+            <h2 style={{ margin: 0 }}>Ofertas pendientes · últimos 4 meses ({pendientesVista.length})</h2>
           </summary>
           <div style={{ marginTop: 12 }}>
-            {pendientes.length === 0 ? (
-              <p style={{ color: 'var(--muted)' }}>Sin ofertas pendientes en el ejercicio.</p>
+            {pendientesVista.length === 0 ? (
+              <p style={{ color: 'var(--muted)' }}>Sin ofertas pendientes en los últimos 4 meses.</p>
             ) : (
-              <>
-                <TablaOfertas filas={pendientes.slice(0, LIMITE_FILAS)} esComercial={esComercial} />
-                {pendientes.length > LIMITE_FILAS ? (
-                  <p style={{ color: 'var(--muted)', fontSize: 13 }}>
-                    Mostrando {LIMITE_FILAS} de {pendientes.length}. Filtra por comercial o cliente para
-                    ver el resto.
-                  </p>
-                ) : null}
-              </>
+              <TablaOfertas filas={pendientesVista} esComercial={esComercial} />
             )}
+            <p style={{ marginTop: 10 }}>
+              <Link href={verTodas} className="boton">Ver todas las pendientes ({pendientes.length})</Link>
+            </p>
           </div>
         </details>
       </div>
@@ -246,22 +184,17 @@ export default async function PedidosPage({ searchParams }: { searchParams: Sear
         <details>
           <summary style={{ cursor: 'pointer', listStyle: 'none', display: 'flex', alignItems: 'center', gap: 10 }}>
             <span style={{ fontSize: 16 }}>▸</span>
-            <h2 style={{ margin: 0 }}>Ofertas servidas, cerradas y anuladas ({cerradas.length})</h2>
+            <h2 style={{ margin: 0 }}>Servidas, cerradas y anuladas · últimos 4 meses ({cerradasVista.length})</h2>
           </summary>
           <div style={{ marginTop: 12 }}>
-            {cerradas.length === 0 ? (
-              <p style={{ color: 'var(--muted)' }}>Sin ofertas cerradas en el ejercicio.</p>
+            {cerradasVista.length === 0 ? (
+              <p style={{ color: 'var(--muted)' }}>Sin ofertas cerradas en los últimos 4 meses.</p>
             ) : (
-              <>
-                <TablaOfertas filas={cerradas.slice(0, LIMITE_FILAS)} esComercial={esComercial} />
-                {cerradas.length > LIMITE_FILAS ? (
-                  <p style={{ color: 'var(--muted)', fontSize: 13 }}>
-                    Mostrando {LIMITE_FILAS} de {cerradas.length}. Filtra por comercial o cliente para
-                    ver el resto.
-                  </p>
-                ) : null}
-              </>
+              <TablaOfertas filas={cerradasVista} esComercial={esComercial} />
             )}
+            <p style={{ marginTop: 10 }}>
+              <Link href={verTodas} className="boton">Ver todas las cerradas ({cerradas.length})</Link>
+            </p>
           </div>
         </details>
       </div>

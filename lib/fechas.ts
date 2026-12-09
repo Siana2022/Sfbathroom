@@ -53,6 +53,15 @@ export function hoyISO(): string {
   }).format(new Date());
 }
 
+/** Resta meses a una fecha ISO, ajustando el día al último del mes si hace falta. */
+export function restarMeses(iso: string, meses: number): string {
+  const [a, m, d] = iso.split('-').map(Number);
+  const fecha = new Date(Date.UTC(a, m - 1 - meses, 1));
+  const ultimoDia = new Date(Date.UTC(fecha.getUTCFullYear(), fecha.getUTCMonth() + 1, 0)).getUTCDate();
+  fecha.setUTCDate(Math.min(d, ultimoDia));
+  return fecha.toISOString().slice(0, 10);
+}
+
 /** «Hoy» como Date a mediodía UTC: al pasarlo a ISO da la fecha de Madrid. */
 export function hoyComoFecha(): Date {
   return new Date(`${hoyISO()}T12:00:00Z`);
