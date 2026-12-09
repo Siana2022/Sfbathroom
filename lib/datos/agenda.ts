@@ -9,7 +9,7 @@ export type NotaAgenda = { id: string; texto: string; fecha: string; tipo: strin
 export type EventoAgenda = {
   id: string;
   /** Empresa a la que pertenece la reunión (para la agenda fusionada). */
-  empresaId: string;
+  empresaId: string | null;
   empresaCodigo: string;
   empresaNombre: string;
   fecha: string;
@@ -134,7 +134,8 @@ async function cargarAgenda(codigos?: string[]): Promise<AgendaData> {
     supabase
       .from('agenda')
       .select('id, empresa_id, comercial_id, cliente_id, cliente_potencial, fecha, hora, asunto, tipo, notas, completada, estado, importe_estimado, pedido_ref, motivo_cierre, proxima_reunion_id')
-      .in('empresa_id', ids)
+      // Las reuniones con cliente potencial no tienen empresa: se incluyen siempre.
+      .or(`empresa_id.in.(${ids.join(',')}),empresa_id.is.null`)
       .order('fecha', { ascending: true })
       .range(desde, desde + TAMANO_PAGINA - 1),
   );
@@ -158,7 +159,7 @@ async function cargarAgenda(codigos?: string[]): Promise<AgendaData> {
 
   const eventos: EventoAgenda[] = ((eventosRaw ?? []) as {
     id: string;
-    empresa_id: string;
+    empresa_id: string | null;
     cliente_id: string | null;
     cliente_potencial: string | null;
     fecha: string;
@@ -173,7 +174,7 @@ async function cargarAgenda(codigos?: string[]): Promise<AgendaData> {
     motivo_cierre: string | null;
     proxima_reunion_id: string | null;
   }[]).map((e) => {
-    const empresa = empresaPorId.get(e.empresa_id);
+    const empresa = e.empresa_id ? empresaPorId.get(e.empresa_id) : undefined;
     return {
       id: e.id,
       empresaId: e.empresa_id,
@@ -243,7 +244,7 @@ export async function getEventoAgenda(id: string): Promise<EventoAgenda | null> 
 
   const fila = e as {
     id: string;
-    empresa_id: string;
+    empresa_id: string | null;
     empresas: { codigo: string; nombre: string }[] | null;
     cliente_id: string | null;
     fecha: string;

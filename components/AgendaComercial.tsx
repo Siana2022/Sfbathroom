@@ -76,7 +76,6 @@ export default function AgendaComercial({
   const [hora, setHora] = useState('');
   const [clienteId, setClienteId] = useState(clienteInicial ?? '');
   const [nombrePotencial, setNombrePotencial] = useState('');
-  const [empresaPotencial, setEmpresaPotencial] = useState('');
   const [asunto, setAsunto] = useState('');
   const [tipo, setTipo] = useState('presencial');
   const [notas, setNotas] = useState('');
@@ -114,13 +113,22 @@ export default function AgendaComercial({
   }, [mes]);
 
   const puedeCrear = datos.esComercial && datos.comercialId;
+  // El mismo cliente existe en varias empresas: en la agenda se muestra una vez.
+  const clientesAgenda = (() => {
+    const vistos = new Map<string, { id: string; nombre: string }>();
+    for (const c of datos.clientes) {
+      const clave = c.nombre.trim().toLowerCase().replace(/\s+/g, ' ');
+      if (!vistos.has(clave)) vistos.set(clave, { id: c.id, nombre: c.nombre.trim() });
+    }
+    return [...vistos.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  })();
+
   const POTENCIAL = '__potencial__';
   const esPotencial = clienteId === POTENCIAL;
   const clienteSel = datos.clientes.find((c) => c.id === clienteId);
-  // Empresa de la reunión: la del cliente, o la que se elija para un potencial.
-  const empresaReunion = esPotencial
-    ? empresaPotencial || datos.empresas[0]?.id || datos.empresaId
-    : (clienteSel?.empresaId ?? datos.empresaId);
+  // El comercial no trabaja por empresa: la reunión hereda la del cliente y, si es
+  // potencial, se queda sin empresa (no hay a quién asignarla todavía).
+  const empresaReunion = esPotencial ? null : (clienteSel?.empresaId ?? datos.empresaId);
   const [contactos, setContactos] = useState<{ id: string; nombre: string; cargo: string | null; telefono: string | null; email: string | null; esPrincipal: boolean }[]>([]);
   const [contactoId, setContactoId] = useState('');
   const [refetch, setRefetch] = useState(0);
@@ -326,7 +334,7 @@ export default function AgendaComercial({
                 etiqueta="Cliente *"
                 opciones={[
                   { id: POTENCIAL, nombre: 'CLIENTE POTENCIAL' },
-                  ...datos.clientes.map((c) => ({ id: c.id, nombre: c.nombre })),
+                  ...clientesAgenda,
                 ]}
                 valor={clienteId}
                 onChange={(id) => setClienteId(id ?? '')}
@@ -334,16 +342,6 @@ export default function AgendaComercial({
                 placeholder="Escribe el nombre…"
               />
             </div>
-            {esPotencial ? (
-              <label className="campo-filtro" style={{ minWidth: 160 }}>
-                Empresa *
-                <select value={empresaReunion} onChange={(e) => setEmpresaPotencial(e.target.value)}>
-                  {datos.empresas.map((emp) => (
-                    <option key={emp.id} value={emp.id}>{emp.codigo}</option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
             {esPotencial ? (
               <label className="campo-filtro" style={{ minWidth: 220 }}>
                 Nombre *
@@ -566,7 +564,7 @@ export default function AgendaComercial({
                       }}
                       title={`${e.asunto} · ${e.clienteNombre ?? ''}`}
                     >
-                      <EtiquetaEmpresa codigo={e.empresaCodigo} comercial={comercial} />
+                      {e.empresaId ? <EtiquetaEmpresa codigo={e.empresaCodigo} comercial={comercial} /> : null}
                       {e.hora ? `${e.hora.slice(0, 5)} ` : ''}{e.asunto}
                     </Link>
                   ))}
@@ -634,7 +632,7 @@ export default function AgendaComercial({
                     <td style={{ color: 'var(--rojo)' }}>{e.fecha}</td>
                     <td>{e.hora ? e.hora.slice(0, 5) : '—'}</td>
                     <td>{e.clienteNombre ?? '—'}</td>
-                    <td><EtiquetaEmpresa codigo={e.empresaCodigo} comercial={comercial} />{e.asunto}</td>
+                    <td>{e.empresaId ? <EtiquetaEmpresa codigo={e.empresaCodigo} comercial={comercial} /> : null}{e.asunto}</td>
                     <td>{TIPOS.find((t) => t.valor === e.tipo)?.etiqueta ?? e.tipo}</td>
                     <td style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                       <Link href={`/agenda/${e.id}`} className="boton">Abrir</Link>
@@ -670,7 +668,7 @@ export default function AgendaComercial({
                   <td>{e.fecha}</td>
                   <td>{e.hora ? e.hora.slice(0, 5) : '—'}</td>
                   <td>{e.clienteNombre ?? '—'}</td>
-                  <td><EtiquetaEmpresa codigo={e.empresaCodigo} comercial={comercial} />{e.asunto}</td>
+                  <td>{e.empresaId ? <EtiquetaEmpresa codigo={e.empresaCodigo} comercial={comercial} /> : null}{e.asunto}</td>
                   <td>{TIPOS.find((t) => t.valor === e.tipo)?.etiqueta ?? e.tipo}</td>
                   <td>{e.seguimiento.length}</td>
                   <td style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
