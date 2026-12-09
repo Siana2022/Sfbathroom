@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getOferta } from '@/lib/datos/ofertas';
 import { eur, fecha, numero } from '@/lib/formato';
+import Kpi from '@/components/Kpi';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,10 +27,10 @@ export default async function OfertaPage({ params }: { params: { id: string } })
       </p>
 
       <ul className="grid-kpis">
-        <li className="kpi"><span>Base</span><strong>{eur(o.base ?? 0)}</strong></li>
-        <li className="kpi"><span>Total</span><strong>{eur(o.total ?? 0)}</strong></li>
-        <li className="kpi"><span>Total documento</span><strong>{eur(o.totalDocumento ?? 0)}</strong></li>
-        <li className="kpi"><span>Líneas</span><strong>{numero(d.lineas.length)}</strong></li>
+        <Kpi etiqueta="Base" valor={eur(o.base ?? 0)} />
+        <Kpi etiqueta="Total" valor={eur(o.total ?? 0)} />
+        <Kpi etiqueta="Total documento" valor={eur(o.totalDocumento ?? 0)} />
+        <Kpi etiqueta="Líneas" valor={numero(d.lineas.length)} />
       </ul>
 
       <div className="card">
