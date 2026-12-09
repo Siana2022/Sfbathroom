@@ -173,6 +173,15 @@ async function calcularOfertas(
     for (const c of (data ?? []) as { id: string; nombre: string | null }[]) {
       nombres.set(c.id, c.nombre ?? '—');
     }
+
+    // Para el administrador: si la cartera tiene usuario asignado, se muestra el usuario.
+    const { data: usuarios, error: errUsuarios } = await supabase.rpc('usuarios_por_comercial');
+    if (!errUsuarios && usuarios) {
+      for (const u of usuarios as { comercial_id: string; email: string | null; nombre: string | null }[]) {
+        if (!idsComercial.includes(u.comercial_id)) continue;
+        nombres.set(u.comercial_id, u.email || u.nombre || nombres.get(u.comercial_id) || '—');
+      }
+    }
   }
 
   const salida: OfertaFila[] = filas.map((f) => ({
