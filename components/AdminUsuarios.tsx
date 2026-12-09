@@ -3,7 +3,7 @@ import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
 type Usuario = { id: string; email: string | null; rol: string | null; comercial_id: string | null; created_at: string | null };
-type Comercial = { id: string; nombre: string };
+type Comercial = { id: string; nombre: string; empresa?: string | null };
 
 const ROLES = ['admin', 'direccion', 'financiero', 'lectura', 'administracion', 'almacen', 'comercial'];
 
@@ -54,6 +54,7 @@ function SelectorComerciales({
           <label key={c.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '3px 0', fontSize: 13 }}>
             <input type="checkbox" checked={seleccion.includes(c.id)} onChange={() => alternar(c.id)} />
             {c.nombre}
+            {c.empresa ? <span className="badge">{c.empresa}</span> : null}
           </label>
         ))}
         {visibles.length === 0 ? <p style={{ color: 'var(--muted)', margin: 0 }}>Sin resultados.</p> : null}
@@ -85,6 +86,7 @@ export default function AdminUsuarios({
 
   const [editando, setEditando] = useState<{ usuario: Usuario; ids: string[] } | null>(null);
   const [clave, setClave] = useState<{ usuario: Usuario; password: string; error: string | null } | null>(null);
+  const [correo, setCorreo] = useState<{ usuario: Usuario; email: string; error: string | null } | null>(null);
 
   function crear() {
     setError(null);
@@ -104,6 +106,33 @@ export default function AdminUsuarios({
         setPassword('');
         setSeleccion([]);
         router.refresh();
+      }
+    });
+  }
+
+  function guardarEmail() {
+    if (!correo) return;
+    if (!correo.email.includes('@')) {
+      setCorreo({ ...correo, error: 'Email no válido.' });
+      return;
+    }
+    startTransition(async () => {
+      const res = await fetch('/api/admin/usuarios', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: correo.usuario.id,
+          rol: correo.usuario.rol,
+          comercialIds: asignaciones[correo.usuario.id] ?? [],
+          email: correo.email,
+        }),
+      });
+      if (res.ok) {
+        setOk('Email actualizado. Recarga para verlo en la tabla.');
+        setCorreo(null);
+      } else {
+        const j = await res.json().catch(() => ({}));
+        setCorreo({ ...correo, error: (j as { error?: string }).error ?? 'No se pudo cambiar.' });
       }
     });
   }
@@ -236,6 +265,9 @@ export default function AdminUsuarios({
                     <button type="button" className="boton" onClick={() => setClave({ usuario: u, password: '', error: null })}>
                       Contraseña
                     </button>
+                    <button type="button" className="boton" onClick={() => setCorreo({ usuario: u, email: u.email ?? '', error: null })}>
+                      Email
+                    </button>
                   </td>
                 </tr>
               );
@@ -243,6 +275,34 @@ export default function AdminUsuarios({
           </tbody>
         </table>
       </div>
+
+      {correo ? (
+        <div className="modal-fondo" onClick={() => setCorreo(null)} role="dialog" aria-modal="true">
+          <div className="modal-caja" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <h3 style={{ margin: 0 }}>Cambiar email de acceso</h3>
+              <button type="button" className="modal-cerrar" onClick={() => setCorreo(null)} aria-label="Cerrar">✕</button>
+            </div>
+            <p style={{ color: 'var(--muted)', fontSize: 13, margin: '6px 0 10px' }}>
+              Actual: {correo.usuario.email}. El usuario entrará con el nuevo desde el próximo inicio de sesión.
+            </p>
+            <input
+              type="email"
+              value={correo.email}
+              onChange={(e) => setCorreo({ ...correo, email: e.target.value, error: null })}
+              placeholder="nuevo@sfbathroom.com"
+              style={{ width: '100%', padding: '8px 10px', border: '1px solid var(--border-2)', borderRadius: 8 }}
+            />
+            {correo.error ? <p style={{ color: 'var(--rojo)', fontSize: 13, margin: '6px 0 0' }}>{correo.error}</p> : null}
+            <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
+              <button type="button" className="boton boton-primario" onClick={guardarEmail} disabled={pending}>
+                Guardar email
+              </button>
+              <button type="button" className="boton" onClick={() => setCorreo(null)}>Cancelar</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {clave ? (
         <div className="modal-fondo" onClick={() => setClave(null)} role="dialog" aria-modal="true">
