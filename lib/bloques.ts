@@ -22,7 +22,7 @@ export const bloques: Bloque[] = [
   {
     numero: '2',
     slug: '/pedidos',
-    titulo: 'Pedidos y cartera',
+    titulo: 'Ofertas y pedidos',
     resumen: 'Captación de pedidos, cartera pendiente de servir, antigüedad, ratio pedidos/facturación, anulaciones y cumplimiento de fecha prometida.',
     metricas: ['Pedidos captados', 'Cartera pendiente de servir', 'Antigüedad de la cartera', 'Ratio pedidos / facturación', 'Pedidos anulados y modificados'],
   },

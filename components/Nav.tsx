@@ -64,7 +64,7 @@ export default function Nav({ userEmail, rol }: { userEmail?: string; rol?: stri
             Clientes
           </Link>
           <Link key="/pedidos" href="/pedidos" className={activo('/pedidos')}>
-            Pedidos
+            Ofertas y pedidos
           </Link>
           <Link key="/alertas-comercial" href="/alertas-comercial" className={activo('/alertas-comercial')}>
             Mis alertas

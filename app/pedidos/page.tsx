@@ -85,7 +85,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Sear
   return (
     <div>
       <p className="breadcrumb">Cuadro mando comercial · Bloque 2</p>
-      <h1>Pedidos pendientes</h1>
+      <h1>Ofertas y pedidos</h1>
       <p style={{ color: 'var(--muted)', maxWidth: 760 }}>
         Todo lo que está pendiente de servir de {d.empresa.nombre}: lo que aún no tiene fecha, lo que
         está programado y lo que ya va fuera de plazo.
