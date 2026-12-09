@@ -3,6 +3,7 @@ import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import type { EventoAgenda } from '@/lib/datos/agenda';
+import SelectorBuscable from '@/components/SelectorBuscable';
 
 const TIPOS_SEGUIMIENTO: { valor: string; etiqueta: string }[] = [
   { valor: 'pedido_solicitado', etiqueta: 'Pedido solicitado' },
@@ -46,6 +47,8 @@ export default function DetalleReunion({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [clientes, setClientes] = useState<{ id: string; nombre: string }[]>([]);
+  const [clienteNuevo, setClienteNuevo] = useState('');
 
   const [nota, setNota] = useState('');
   const [tipoSeguimiento, setTipoSeguimiento] = useState('reunion_seguimiento');
@@ -88,6 +91,18 @@ export default function DetalleReunion({
       }
     });
   }
+
+  useEffect(() => {
+    if (evento.clienteId) return;
+    const supabase = createClient();
+    supabase
+      .from('clientes')
+      .select('id, nombre')
+      .eq('empresa_id', empresaId)
+      .order('nombre')
+      .limit(2000)
+      .then(({ data }) => setClientes((data ?? []) as { id: string; nombre: string }[]));
+  }, [evento.clienteId, empresaId]);
 
   useEffect(() => {
     let cancelado = false;
@@ -296,6 +311,40 @@ export default function DetalleReunion({
           <div>
             <div style={{ color: 'var(--muted)', fontSize: 12 }}>Cliente</div>
             <strong>{evento.clienteNombre ?? '—'}</strong>
+            {!evento.clienteId ? (
+              <div style={{ marginTop: 8, display: 'grid', gap: 6 }}>
+                <span style={{ fontSize: 12, color: 'var(--muted)' }}>
+                  {evento.clienteNombre ? 'Cliente potencial · asígnalo cuando exista' : 'Sin cliente'}
+                </span>
+                <SelectorBuscable
+                  etiqueta=""
+                  opciones={clientes.map((c) => ({ id: c.id, nombre: c.nombre }))}
+                  valor={clienteNuevo}
+                  onChange={(id) => setClienteNuevo(id ?? '')}
+                  textoTodos="—"
+                  placeholder="Buscar el cliente creado…"
+                />
+                <button
+                  type="button"
+                  className="boton"
+                  disabled={!clienteNuevo || pending}
+                  onClick={() => {
+                    if (!clienteNuevo) return;
+                    startTransition(async () => {
+                      const supabase = createClient();
+                      const { error: e } = await supabase
+                        .from('agenda')
+                        .update({ cliente_id: clienteNuevo, cliente_potencial: null })
+                        .eq('id', evento.id);
+                      if (e) setError(e.message);
+                      else router.refresh();
+                    });
+                  }}
+                >
+                  Asignar cliente
+                </button>
+              </div>
+            ) : null}
             {evento.contacto?.nombre ? (
               <div style={{ fontSize: 12, color: 'var(--muted)' }}>
                 Contacto: {evento.contacto.nombre}
