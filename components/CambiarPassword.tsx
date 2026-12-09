@@ -32,8 +32,8 @@ export default function CambiarPassword({ email }: { email: string | null }) {
         return;
       }
       // Se comprueba la contraseña actual antes de cambiarla.
-      const { error: e } = await supabase.auth.signInWithPassword({ email, password: actual });
-      if (e) {
+      const { error: eActual } = await supabase.auth.signInWithPassword({ email, password: actual });
+      if (eActual) {
         setError('La contraseña actual no es correcta.');
         return;
       }
