@@ -1,4 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
+import { getUsuario } from '@/lib/datos/role';
+import { memo } from '@/lib/perf/memo';
 import { todasLasFilas } from '@/lib/datos/query';
 
 export type OfertaFila = {

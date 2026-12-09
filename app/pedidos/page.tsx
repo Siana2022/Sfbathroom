@@ -37,6 +37,9 @@ function Vacio({ children }: { children: string }) {
   return <p style={{ color: 'var(--muted)' }}>{children}</p>;
 }
 
+/** Filas por tabla: pintar miles de <tr> es lo que más tarda. */
+const LIMITE_FILAS = 150;
+
 const COLOR_ESTADO: Record<string, string> = {
   ok: 'var(--verde, #2e7d32)',
   aviso: 'var(--naranja, #b26a00)',
@@ -225,7 +228,15 @@ export default async function PedidosPage({ searchParams }: { searchParams: Sear
             {pendientes.length === 0 ? (
               <p style={{ color: 'var(--muted)' }}>Sin ofertas pendientes en el ejercicio.</p>
             ) : (
-              <TablaOfertas filas={pendientes} esComercial={esComercial} />
+              <>
+                <TablaOfertas filas={pendientes.slice(0, LIMITE_FILAS)} esComercial={esComercial} />
+                {pendientes.length > LIMITE_FILAS ? (
+                  <p style={{ color: 'var(--muted)', fontSize: 13 }}>
+                    Mostrando {LIMITE_FILAS} de {pendientes.length}. Filtra por comercial o cliente para
+                    ver el resto.
+                  </p>
+                ) : null}
+              </>
             )}
           </div>
         </details>
@@ -241,7 +252,15 @@ export default async function PedidosPage({ searchParams }: { searchParams: Sear
             {cerradas.length === 0 ? (
               <p style={{ color: 'var(--muted)' }}>Sin ofertas cerradas en el ejercicio.</p>
             ) : (
-              <TablaOfertas filas={cerradas} esComercial={esComercial} />
+              <>
+                <TablaOfertas filas={cerradas.slice(0, LIMITE_FILAS)} esComercial={esComercial} />
+                {cerradas.length > LIMITE_FILAS ? (
+                  <p style={{ color: 'var(--muted)', fontSize: 13 }}>
+                    Mostrando {LIMITE_FILAS} de {cerradas.length}. Filtra por comercial o cliente para
+                    ver el resto.
+                  </p>
+                ) : null}
+              </>
             )}
           </div>
         </details>
