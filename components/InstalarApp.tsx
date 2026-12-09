@@ -23,6 +23,7 @@ const CLAVE_OCULTO = 'sfb_instalar_oculto';
 export default function InstalarApp() {
   const [evento, setEvento] = useState<EventoInstalacion | null>(null);
   const [esIOS, setEsIOS] = useState(false);
+  const [navegadorIOS, setNavegadorIOS] = useState<'safari' | 'otro'>('safari');
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -42,6 +43,10 @@ export default function InstalarApp() {
     // iPhone/iPad: no hay botón de instalar, mostramos una pista.
     const esApple = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
     if (esApple) {
+      // En iOS solo Safari instala la web como app: en Chrome/Firefox/Edge es un
+      // simple acceso que abre dentro del navegador, sin pantalla completa ni push.
+      const otro = /CriOS|FxiOS|EdgiOS|OPiOS/i.test(window.navigator.userAgent);
+      setNavegadorIOS(otro ? 'otro' : 'safari');
       setEsIOS(true);
       setVisible(true);
       return;
@@ -90,7 +95,13 @@ export default function InstalarApp() {
       <span aria-hidden style={{ fontSize: 22, lineHeight: 1 }}>📲</span>
 
       <div style={{ flex: 1, lineHeight: 1.35 }}>
-        {esIOS ? (
+        {esIOS && navegadorIOS === 'otro' ? (
+          <>
+            <strong>Para instalar la app en iPhone</strong>, ábrela en <strong>Safari</strong> y pulsa{' '}
+            <strong>Compartir</strong> → <strong>«Añadir a pantalla de inicio»</strong>. Con Chrome no
+            se instala a pantalla completa.
+          </>
+        ) : esIOS ? (
           <>
             <strong>Instala la app</strong>: pulsa <strong>Compartir</strong> y
             luego <strong>«Añadir a pantalla de inicio»</strong>.
