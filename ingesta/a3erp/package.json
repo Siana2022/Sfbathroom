@@ -58,7 +58,11 @@
     "lineas:dot": "node --env-file=.env vuelo-lineas-pedido-erp.mjs --empresa DOT",
     "lineas3:dot": "node --env-file=.env vuelo-lineas-pedido-erp.mjs --empresa DOT --dias 3",
     "clientes:dot": "node --env-file=.env vuelo-clientes-credito.mjs --empresa DOT",
-    "cobros:dot": "node --env-file=.env vuelo-cobros.mjs --empresa DOT"
+    "cobros:dot": "node --env-file=.env vuelo-cobros.mjs --empresa DOT",
+    "ofertas:sf": "node --env-file=.env vuelo-ofertas.mjs --empresa SF",
+    "ofertas:fux": "node --env-file=.env vuelo-ofertas.mjs --empresa FUX",
+    "ofertas:dot": "node --env-file=.env vuelo-ofertas.mjs --empresa DOT",
+    "ofertas:dias": "node --env-file=.env vuelo-ofertas.mjs --dias 7"
   },
   "dependencies": {
     "mssql": "^11.0.1"
