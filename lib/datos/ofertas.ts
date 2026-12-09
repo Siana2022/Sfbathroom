@@ -68,9 +68,21 @@ export type OfertasPanel = {
   totalDocumento: number;
 };
 
-/** Ofertas del ejercicio, ya acotadas por RLS (el comercial solo ve las suyas). */
-export async function getOfertas(anio: number): Promise<OfertasPanel> {
+/**
+ * Ofertas del ejercicio, acotadas por RLS y por las empresas indicadas
+ * (`codigos`). Si no se pasa, las visibles por el rol.
+ */
+export async function getOfertas(anio: number, codigos?: string[]): Promise<OfertasPanel> {
   const supabase = createClient();
+
+  let idsEmpresa: string[] | null = null;
+  if (codigos && codigos.length > 0) {
+    const { data: empresas } = await supabase.from('empresas').select('id, codigo').in('codigo', codigos);
+    idsEmpresa = ((empresas ?? []) as { id: string }[]).map((e) => e.id);
+    if (idsEmpresa.length === 0) {
+      return { filas: [], base: 0, total: 0, totalDocumento: 0 };
+    }
+  }
 
   const filas = await todasLasFilas<{
     id: string;
@@ -87,17 +99,18 @@ export async function getOfertas(anio: number): Promise<OfertasPanel> {
     codigo_cliente: string | null;
     nombre_cliente: string | null;
     comercial_id: string | null;
-  }>((desde) =>
-    supabase
+  }>((desde) => {
+    let q = supabase
       .from('ofertas')
       .select(
         'id, numero, serie, fecha, caducidad, estado, situacion, base, total, total_documento, moneda, codigo_cliente, nombre_cliente, comercial_id',
       )
       .gte('fecha', `${anio}-01-01`)
-      .lte('fecha', `${anio}-12-31`)
-      .order('fecha', { ascending: false })
-      .range(desde, desde + 999),
-  );
+      .lte('fecha', `${anio}-12-31`);
+    if (idsEmpresa) q = q.in('empresa_id', idsEmpresa);
+    return q.order('fecha', { ascending: false }).range(desde, desde + 999);
+  });
+
 
   const idsComercial = [...new Set(filas.map((f) => f.comercial_id).filter((x): x is string => Boolean(x)))];
   const nombres = new Map<string, string>();
