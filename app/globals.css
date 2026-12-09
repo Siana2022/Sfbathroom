@@ -1018,8 +1018,25 @@ table.tabla .td-pos { color: var(--verde); }
 
 .chat-input button:disabled { opacity: 0.4; cursor: not-allowed; }
 
-@media (max-width: 480px) {
-  .chat-panel { bottom: 0; right: 0; border-radius: 0; width: 100vw; max-height: 100vh; height: 100vh; }
+@media (max-width: 640px) {
+  /* A pantalla completa, pero con la altura REAL del móvil (100dvh) y dejando
+     hueco para la barra inferior y el teclado. Con 100vh el cuadro de escribir
+     quedaba por debajo de la pantalla visible en iPhone. */
+  .chat-panel {
+    inset: 0;
+    bottom: 0;
+    right: 0;
+    left: 0;
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    border: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    overscroll-behavior: contain;
+    z-index: 300;
+  }
+  .chat-mensajes { padding-bottom: 12px; }
   .chat-fab { bottom: 16px; right: 16px; }
 }
 
