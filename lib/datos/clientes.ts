@@ -87,7 +87,7 @@ const DIA = 86400000;
 export async function getClientes(codigoEmpresa: string, anio: number, filtros?: Filtros): Promise<ClientesData> {
   const usuario = await getUsuario();
   const clave = `clientes:${usuario?.id ?? 'anon'}:${codigoEmpresa}:${anio}:${JSON.stringify(filtros ?? {})}`;
-  return memo(clave, () => calcularClientes(codigoEmpresa, anio, filtros), 5 * 60 * 1000);
+  return memo(clave, () => calcularClientes(codigoEmpresa, anio, filtros), 30 * 60 * 1000);
 }
 
 async function calcularClientes(codigoEmpresa: string, anio: number, filtros?: Filtros): Promise<ClientesData> {

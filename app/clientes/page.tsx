@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import Link from 'next/link';
-import { getClientes, getClientesFusionados, getClientesParaSelector } from '@/lib/datos/clientes';
+import { getClientes, getClientesFusionados } from '@/lib/datos/clientes';
 import { parseFiltros, getOpcionesFiltros, type SearchParams } from '@/lib/datos/filtros';
 import { decimal, eur, numero } from '@/lib/formato';
 import KpisClientes from '@/components/KpisClientes';
@@ -74,10 +74,7 @@ export default async function ClientesPage({ searchParams }: { searchParams: Sea
   // puede acotar a una con las pestañas, sin tocar el selector de la cabecera.
   const fusionado = esComercial && !empresaParam;
   if (fusionado) {
-    const [f, opcionesClientes] = await Promise.all([
-      getClientesFusionados(ANIO, filtros),
-      getClientesParaSelector(EMPRESAS.map((e) => e.codigo)),
-    ]);
+    const f = await getClientesFusionados(ANIO, filtros);
     return (
       <div>
         <p className="breadcrumb">Cuadro mando comercial · Bloque 6</p>
@@ -89,7 +86,7 @@ export default async function ClientesPage({ searchParams }: { searchParams: Sea
 
         <ChipsEmpresa actual={null} searchParams={searchParams} />
 
-        <SelectorClienteUrl opciones={opcionesClientes} valor={filtros.cliente} />
+        <SelectorClienteUrl valor={filtros.cliente} />
 
         <KpisClientes
           anio={f.anio}
@@ -162,7 +159,7 @@ export default async function ClientesPage({ searchParams }: { searchParams: Sea
 
   const empresa = empresaParam ?? empresaCookie;
   const [opciones, d] = await Promise.all([
-    getOpcionesFiltros(empresa),
+    getOpcionesFiltros(empresa, undefined, false),
     getClientes(empresa, ANIO, filtros),
   ]);
 
@@ -177,7 +174,9 @@ export default async function ClientesPage({ searchParams }: { searchParams: Sea
 
       {esComercial ? <ChipsEmpresa actual={empresa} searchParams={searchParams} /> : null}
 
-      <Filtros opciones={opciones} />
+      <SelectorClienteUrl valor={filtros.cliente} />
+
+      <Filtros opciones={opciones} campos={['comercial', 'familia', 'marca', 'desde', 'hasta']} />
 
       <KpisClientes
         anio={d.anio}
