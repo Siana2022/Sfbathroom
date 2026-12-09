@@ -133,7 +133,7 @@ async function cargarAgenda(codigos?: string[]): Promise<AgendaData> {
   const eventosRaw = await todasLasFilas<Record<string, unknown>>((desde) =>
     supabase
       .from('agenda')
-      .select('id, empresa_id, comercial_id, cliente_id, fecha, hora, asunto, tipo, notas, completada, estado, importe_estimado, pedido_ref, motivo_cierre, proxima_reunion_id')
+      .select('id, empresa_id, comercial_id, cliente_id, cliente_potencial, fecha, hora, asunto, tipo, notas, completada, estado, importe_estimado, pedido_ref, motivo_cierre, proxima_reunion_id')
       .in('empresa_id', ids)
       .order('fecha', { ascending: true })
       .range(desde, desde + TAMANO_PAGINA - 1),
@@ -160,6 +160,7 @@ async function cargarAgenda(codigos?: string[]): Promise<AgendaData> {
     id: string;
     empresa_id: string;
     cliente_id: string | null;
+    cliente_potencial: string | null;
     fecha: string;
     hora: string | null;
     asunto: string;
@@ -194,7 +195,7 @@ async function cargarAgenda(codigos?: string[]): Promise<AgendaData> {
       clienteContacto: null,
       contacto: null,
       clienteId: e.cliente_id,
-      clienteNombre: e.cliente_id ? (nombreCliente.get(e.cliente_id) ?? '—') : null,
+      clienteNombre: e.cliente_id ? (nombreCliente.get(e.cliente_id) ?? '—') : (e.cliente_potencial ?? null),
       seguimiento: seguimientoPorEvento.get(e.id) ?? [],
     };
   });
