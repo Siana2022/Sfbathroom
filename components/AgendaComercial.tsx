@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import SelectorBuscable from '@/components/SelectorBuscable';
 import type { AgendaData, EventoAgenda } from '@/lib/datos/agenda';
+import { EMPRESAS_COMERCIAL, ETIQUETA_SF_FUX, esSfOFux, etiquetaEmpresaComercial } from '@/lib/empresas';
 
 const TIPOS: { valor: string; etiqueta: string }[] = [
   { valor: 'presencial', etiqueta: 'Presencial' },
@@ -31,11 +32,13 @@ const COLOR_EMPRESA: Record<string, string> = {
 };
 
 /** Etiqueta pequeña con la empresa de la reunión (agenda fusionada). */
-function EtiquetaEmpresa({ codigo }: { codigo: string }) {
-  const color = COLOR_EMPRESA[codigo] ?? 'var(--muted)';
+function EtiquetaEmpresa({ codigo, comercial }: { codigo: string; comercial?: boolean }) {
+  const clave = comercial && esSfOFux(codigo) ? 'SF' : codigo;
+  const color = COLOR_EMPRESA[clave] ?? 'var(--muted)';
+  const texto = comercial ? etiquetaEmpresaComercial(codigo) : codigo;
   return (
     <span
-      title={`Empresa ${codigo}`}
+      title={`Empresa ${texto}`}
       style={{
         fontSize: 10,
         fontWeight: 700,
@@ -48,12 +51,20 @@ function EtiquetaEmpresa({ codigo }: { codigo: string }) {
         whiteSpace: 'nowrap',
       }}
     >
-      {codigo}
+      {texto}
     </span>
   );
 }
 
-export default function AgendaComercial({ datos, clienteInicial }: { datos: AgendaData; clienteInicial?: string | null }) {
+export default function AgendaComercial({
+  datos,
+  clienteInicial,
+  comercial = false,
+}: {
+  datos: AgendaData;
+  clienteInicial?: string | null;
+  comercial?: boolean;
+}) {
   const supabase = createClient();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -71,11 +82,13 @@ export default function AgendaComercial({ datos, clienteInicial }: { datos: Agen
   const [filtroEmpresa, setFiltroEmpresa] = useState('TODAS');
   const [arrastrandoId, setArrastrandoId] = useState<string | null>(null);
 
-  // Agenda fusionada: se puede acotar a una empresa con los chips.
-  const eventos = useMemo(
-    () => (filtroEmpresa === 'TODAS' ? datos.eventos : datos.eventos.filter((e) => e.empresaCodigo === filtroEmpresa)),
-    [datos.eventos, filtroEmpresa],
-  );
+  // Agenda fusionada: se puede acotar a una empresa con los chips. Para el comercial,
+  // «SF» incluye también las reuniones de FUX.
+  const eventos = useMemo(() => {
+    if (filtroEmpresa === 'TODAS') return datos.eventos;
+    if (comercial && filtroEmpresa === 'SF') return datos.eventos.filter((e) => esSfOFux(e.empresaCodigo));
+    return datos.eventos.filter((e) => e.empresaCodigo === filtroEmpresa);
+  }, [datos.eventos, filtroEmpresa, comercial]);
 
   const porFecha = useMemo(() => {
     const m = new Map<string, EventoAgenda[]>();
@@ -264,14 +277,17 @@ export default function AgendaComercial({ datos, clienteInicial }: { datos: Agen
       {datos.empresas.length > 1 ? (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
           <span style={{ fontSize: 12, color: 'var(--muted)' }}>Empresa:</span>
-          {['TODAS', ...datos.empresas.map((e) => e.codigo)].map((codigo) => (
+          {(comercial
+            ? ['TODAS', ...EMPRESAS_COMERCIAL.map((e) => e.codigo as string)]
+            : ['TODAS', ...datos.empresas.map((e) => e.codigo)]
+          ).map((codigo) => (
             <button
               key={codigo}
               type="button"
               className={`boton${filtroEmpresa === codigo ? ' boton-primario' : ''}`}
               onClick={() => setFiltroEmpresa(codigo)}
             >
-              {codigo === 'TODAS' ? 'Todas' : codigo}
+              {codigo === 'TODAS' ? 'Todas' : comercial ? (codigo === 'SF' ? ETIQUETA_SF_FUX : codigo) : codigo}
             </button>
           ))}
         </div>
@@ -511,7 +527,7 @@ export default function AgendaComercial({ datos, clienteInicial }: { datos: Agen
                       }}
                       title={`${e.asunto} · ${e.clienteNombre ?? ''}`}
                     >
-                      <EtiquetaEmpresa codigo={e.empresaCodigo} />
+                      <EtiquetaEmpresa codigo={e.empresaCodigo} comercial={comercial} />
                       {e.hora ? `${e.hora.slice(0, 5)} ` : ''}{e.asunto}
                     </Link>
                   ))}
@@ -579,7 +595,7 @@ export default function AgendaComercial({ datos, clienteInicial }: { datos: Agen
                     <td style={{ color: 'var(--rojo)' }}>{e.fecha}</td>
                     <td>{e.hora ? e.hora.slice(0, 5) : '—'}</td>
                     <td>{e.clienteNombre ?? '—'}</td>
-                    <td><EtiquetaEmpresa codigo={e.empresaCodigo} />{e.asunto}</td>
+                    <td><EtiquetaEmpresa codigo={e.empresaCodigo} comercial={comercial} />{e.asunto}</td>
                     <td>{TIPOS.find((t) => t.valor === e.tipo)?.etiqueta ?? e.tipo}</td>
                     <td><Link href={`/agenda/${e.id}`} className="boton">Abrir</Link></td>
                   </tr>
@@ -612,7 +628,7 @@ export default function AgendaComercial({ datos, clienteInicial }: { datos: Agen
                   <td>{e.fecha}</td>
                   <td>{e.hora ? e.hora.slice(0, 5) : '—'}</td>
                   <td>{e.clienteNombre ?? '—'}</td>
-                  <td><EtiquetaEmpresa codigo={e.empresaCodigo} />{e.asunto}</td>
+                  <td><EtiquetaEmpresa codigo={e.empresaCodigo} comercial={comercial} />{e.asunto}</td>
                   <td>{TIPOS.find((t) => t.valor === e.tipo)?.etiqueta ?? e.tipo}</td>
                   <td>{e.seguimiento.length}</td>
                   <td>
