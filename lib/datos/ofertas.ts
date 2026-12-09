@@ -110,20 +110,20 @@ export async function getOfertas(
   anio: number,
   codigos?: string[],
   comercialId?: string,
-  desde?: string,
+  desdeFecha?: string,
 ): Promise<OfertasPanel> {
   const usuario = await getUsuario();
-  const clave = `ofertas:${usuario?.id ?? 'anon'}:${anio}:${[...(codigos ?? [])].sort().join(',')}:${comercialId ?? 'all'}:${desde ?? 'todo'}`;
+  const clave = `ofertas:${usuario?.id ?? 'anon'}:${anio}:${[...(codigos ?? [])].sort().join(',')}:${comercialId ?? 'all'}:${desdeFecha ?? 'todo'}`;
   // El administrador ve la columna Comercial y le interesa agrupado; el comercial, por fecha.
   const agruparPorComercial = usuario?.rol !== 'comercial';
-  return memo(clave, () => calcularOfertas(anio, codigos, comercialId, desde, agruparPorComercial), 30 * 60 * 1000);
+  return memo(clave, () => calcularOfertas(anio, codigos, comercialId, desdeFecha, agruparPorComercial), 30 * 60 * 1000);
 }
 
 async function calcularOfertas(
   anio: number,
   codigos?: string[],
   comercialId?: string,
-  desde?: string,
+  desdeFecha?: string,
   agruparPorComercial = true,
 ): Promise<OfertasPanel> {
   const supabase = createClient();
@@ -158,7 +158,7 @@ async function calcularOfertas(
       .select(
         'id, numero, serie, fecha, caducidad, estado, situacion, base, total, total_documento, moneda, codigo_cliente, nombre_cliente, comercial_id',
       )
-      .gte('fecha', desde ?? `${anio}-01-01`)
+      .gte('fecha', desdeFecha ?? `${anio}-01-01`)
       .lte('fecha', `${anio}-12-31`);
     if (idsEmpresa) q = q.in('empresa_id', idsEmpresa);
     if (comercialId) q = q.eq('comercial_id', comercialId);
