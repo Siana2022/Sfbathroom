@@ -53,8 +53,8 @@ function SelectorComerciales({
         {visibles.map((c) => (
           <label key={c.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '3px 0', fontSize: 13 }}>
             <input type="checkbox" checked={seleccion.includes(c.id)} onChange={() => alternar(c.id)} />
+            {c.empresa ? <span style={{ color: 'var(--muted)' }}>({c.empresa})</span> : null}
             {c.nombre}
-            {c.empresa ? <span className="badge">{c.empresa}</span> : null}
           </label>
         ))}
         {visibles.length === 0 ? <p style={{ color: 'var(--muted)', margin: 0 }}>Sin resultados.</p> : null}
