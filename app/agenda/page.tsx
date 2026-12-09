@@ -22,7 +22,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: { cli
         </div>
         <Link href="/configuracion/plantillas-reunion" className="boton">Plantillas de reunión</Link>
       </div>
-      <AgendaComercial datos={datos} clienteInicial={searchParams?.cliente ?? null} />
+      <AgendaComercial datos={datos} clienteInicial={searchParams?.cliente ?? null} comercial={usuario?.rol === 'comercial'} />
     </div>
   );
 }
