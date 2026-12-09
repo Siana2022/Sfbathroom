@@ -535,6 +535,52 @@ export async function getClientesFusionados(anio: number, filtros?: Filtros): Pr
     EMPRESAS.map(async (e) => ({ codigo: e.codigo, datos: await getClientes(e.codigo, anio, filtros) })),
   );
 
+  const claveCliente = (nombre: string) => nombre.trim().toLowerCase().replace(/\s+/g, ' ');
+
+  // El mismo cliente existe en SF y en DOT con fichas distintas: en la vista
+  // consolidada se suma en una sola fila para no contarlo dos veces.
+  const tablaPorCliente = new Map<string, ClientesFusionados['tabla'][number]>();
+  for (const p of partes) {
+    for (const c of p.datos.tabla) {
+      const clave = claveCliente(c.nombre);
+      const previo = tablaPorCliente.get(clave);
+      if (!previo) {
+        tablaPorCliente.set(clave, { ...c, empresa: p.codigo });
+        continue;
+      }
+      previo.neta += c.neta;
+      previo.netaPrev += c.netaPrev;
+      previo.coste += c.coste;
+      previo.margen += c.margen;
+      previo.facturas += c.facturas;
+      previo.empresa = previo.empresa === p.codigo ? previo.empresa : 'VARIAS';
+    }
+  }
+  const tabla = [...tablaPorCliente.values()]
+    .map((c) => ({
+      ...c,
+      ticket: c.facturas > 0 ? c.neta / c.facturas : 0,
+      margenPct: c.neta !== 0 ? (c.margen / c.neta) * 100 : null,
+    }))
+    .sort((a, b) => b.neta - a.neta);
+
+  const sinDuplicados = (filas: ListasClientes[keyof ListasClientes]) => {
+    const vistos = new Map<string, (typeof filas)[number]>();
+    for (const f of filas) {
+      const clave = claveCliente(f.nombre);
+      if (!vistos.has(clave)) vistos.set(clave, f);
+    }
+    return [...vistos.values()];
+  };
+
+  const listas: ListasClientes = {
+    activos12m: sinDuplicados(partes.flatMap((p) => p.datos.listas.activos12m)),
+    nuevos: sinDuplicados(partes.flatMap((p) => p.datos.listas.nuevos)),
+    recuperados: sinDuplicados(partes.flatMap((p) => p.datos.listas.recuperados)),
+    inactivos: sinDuplicados(partes.flatMap((p) => p.datos.listas.inactivos)),
+    perdidos: sinDuplicados(partes.flatMap((p) => p.datos.listas.perdidos)),
+  };
+
   const suma = (f: (d: ClientesData) => number) => partes.reduce((s, p) => s + f(p.datos), 0);
   const activosPrevio = suma((d) => d.activosPrevio);
   const retenidos = partes.reduce((s, p) => s + ((p.datos.retencion ?? 0) / 100) * p.datos.activosPrevio, 0);
@@ -542,22 +588,15 @@ export async function getClientesFusionados(anio: number, filtros?: Filtros): Pr
   return {
     anio,
     netaTotal: suma((d) => d.netaTotal),
-    activos12m: suma((d) => d.activos12m),
+    // Los recuentos salen de las listas ya sin duplicados.
+    activos12m: listas.activos12m.length,
     retencion: activosPrevio > 0 ? (retenidos / activosPrevio) * 100 : null,
-    nuevos: suma((d) => d.nuevos),
-    recuperados: suma((d) => d.recuperados),
-    inactivos: suma((d) => d.inactivos),
-    perdidos: suma((d) => d.perdidos),
-    listas: {
-      activos12m: partes.flatMap((p) => p.datos.listas.activos12m),
-      nuevos: partes.flatMap((p) => p.datos.listas.nuevos),
-      recuperados: partes.flatMap((p) => p.datos.listas.recuperados),
-      inactivos: partes.flatMap((p) => p.datos.listas.inactivos),
-      perdidos: partes.flatMap((p) => p.datos.listas.perdidos),
-    },
-    tabla: partes
-      .flatMap((p) => p.datos.tabla.map((c) => ({ ...c, empresa: p.codigo })))
-      .sort((a, b) => b.neta - a.neta),
+    nuevos: listas.nuevos.length,
+    recuperados: listas.recuperados.length,
+    inactivos: listas.inactivos.length,
+    perdidos: listas.perdidos.length,
+    listas,
+    tabla,
   };
 }
 
