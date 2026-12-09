@@ -114,7 +114,9 @@ export async function getOfertas(
 ): Promise<OfertasPanel> {
   const usuario = await getUsuario();
   const clave = `ofertas:${usuario?.id ?? 'anon'}:${anio}:${[...(codigos ?? [])].sort().join(',')}:${comercialId ?? 'all'}:${desde ?? 'todo'}`;
-  return memo(clave, () => calcularOfertas(anio, codigos, comercialId, desde), 30 * 60 * 1000);
+  // El administrador ve la columna Comercial y le interesa agrupado; el comercial, por fecha.
+  const agruparPorComercial = usuario?.rol !== 'comercial';
+  return memo(clave, () => calcularOfertas(anio, codigos, comercialId, desde, agruparPorComercial), 30 * 60 * 1000);
 }
 
 async function calcularOfertas(
@@ -122,6 +124,7 @@ async function calcularOfertas(
   codigos?: string[],
   comercialId?: string,
   desde?: string,
+  agruparPorComercial = true,
 ): Promise<OfertasPanel> {
   const supabase = createClient();
 
@@ -189,19 +192,14 @@ async function calcularOfertas(
     comercial: f.comercial_id ? nombres.get(f.comercial_id) ?? null : null,
   }));
 
-  // Agrupadas por comercial: así se leen de un vistazo las de cada uno.
+  // Administrador: agrupadas por comercial. Comercial: solo por fecha, porque ve
+  // ofertas de sus clientes hechas por otros y el grupo le descoloca.
   salida.sort((a, b) => {
-    const ca = a.comercial ?? 'zzz';
-    const cb = b.comercial ?? 'zzz';
-    if (ca !== cb) return ca.localeCompare(cb, 'es');
-    return (b.fecha ?? '').localeCompare(a.fecha ?? '');
-  });
-
-  // Agrupadas por comercial: así se leen de un vistazo las de cada uno.
-  salida.sort((a, b) => {
-    const ca = a.comercial ?? 'zzz';
-    const cb = b.comercial ?? 'zzz';
-    if (ca !== cb) return ca.localeCompare(cb, 'es');
+    if (agruparPorComercial) {
+      const ca = a.comercial ?? 'zzz';
+      const cb = b.comercial ?? 'zzz';
+      if (ca !== cb) return ca.localeCompare(cb, 'es');
+    }
     return (b.fecha ?? '').localeCompare(a.fecha ?? '');
   });
 
