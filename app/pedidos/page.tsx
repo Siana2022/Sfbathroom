@@ -6,7 +6,7 @@ import SelectorClienteUrl from '@/components/SelectorClienteUrl';
 import ChipsEmpresa from '@/components/ChipsEmpresa';
 import type { SearchParams } from '@/lib/datos/filtros';
 import { EMPRESAS_COMERCIAL, etiquetaEmpresaComercial } from '@/lib/empresas';
-import { getOfertas, getComercialesOfertas, estadoOferta, type OfertaFila } from '@/lib/datos/ofertas';
+import { getOfertas, getOfertasResumen, getComercialesOfertas, estadoOferta } from '@/lib/datos/ofertas';
 import SelectorComercialUrl from '@/components/SelectorComercialUrl';
 import { eur, fecha, numero } from '@/lib/formato';
 import TablaOfertas from '@/components/TablaOfertas';
@@ -59,8 +59,11 @@ export default async function PedidosPage({ searchParams }: { searchParams: Sear
   // Las ofertas se acotan igual que los pedidos: chip de empresa o empresa de cabecera.
   const codigosOfertas = esComercial ? (grupo ? [...grupo.codigos] : undefined) : [empresaCookie];
   const comercialFiltro = !esComercial && typeof searchParams?.comercial === 'string' ? searchParams.comercial : undefined;
-  const [ofertas, comercialesOpciones] = await Promise.all([
-    getOfertas(ANIO, codigosOfertas, comercialFiltro),
+  // Los KPIs los calcula Postgres; las filas, solo la ventana de 4 meses.
+  const corte = restarMeses(hoyISO(), 4);
+  const [ofertas, resumen, comercialesOpciones] = await Promise.all([
+    getOfertas(ANIO, codigosOfertas, comercialFiltro, corte),
+    getOfertasResumen(ANIO, codigosOfertas, comercialFiltro),
     esComercial ? Promise.resolve([]) : getComercialesOfertas(codigosOfertas),
   ]);
 
@@ -96,15 +99,13 @@ export default async function PedidosPage({ searchParams }: { searchParams: Sear
     },
   ];
 
-  const estado = (o: OfertaFila) => estadoOferta(o);
-  const pendientes = ofertas.filas.filter((o) => !estado(o).cerrada);
-  const cerradas = ofertas.filas.filter((o) => estado(o).cerrada);
+  // Filas de la ventana de 4 meses (ya vienen filtradas de la consulta).
+  const pendientesVista = ofertas.filas.filter((o) => !estadoOferta(o).cerrada);
+  const cerradasVista = ofertas.filas.filter((o) => estadoOferta(o).cerrada);
 
-  // En la vista principal solo los últimos 4 meses; el resto, en /pedidos/ofertas.
-  const corte = restarMeses(hoyISO(), 4);
-  const recientes = (filas: OfertaFila[]) => filas.filter((o) => (o.fecha ?? '') >= corte);
-  const pendientesVista = recientes(pendientes);
-  const cerradasVista = recientes(cerradas);
+  // Totales del año, calculados en Postgres.
+  const nVivas = resumen.pendiente.n + resumen.aceptada.n;
+  const nCerradas = resumen.servida.n + resumen.rechazada.n + resumen.anulada.n;
 
   const queryVerTodas = new URLSearchParams();
   if (grupo) queryVerTodas.set('empresa', grupo.codigo);
@@ -112,16 +113,11 @@ export default async function PedidosPage({ searchParams }: { searchParams: Sear
     queryVerTodas.set('comercial', searchParams.comercial);
   }
   const verTodas = `/pedidos/ofertas${queryVerTodas.toString() ? `?${queryVerTodas}` : ''}`;
-  const soloPendientes = pendientes.filter((o) => (o.estado ?? '').toUpperCase() !== 'AC');
-  const aceptadas = pendientes.filter((o) => (o.estado ?? '').toUpperCase() === 'AC');
-  const servidas = cerradas.filter((o) => (o.situacion ?? '').toUpperCase().includes('SERVID'));
-  const rechazadas = cerradas.filter((o) => !(o.situacion ?? '').toUpperCase().includes('SERVID'));
-  const suma = (filas: OfertaFila[]) => filas.reduce((s, o) => s + (o.total ?? 0), 0);
-  const importeVivas = suma(pendientes);
-  const importePendientes = suma(soloPendientes);
-  const importeAceptadas = suma(aceptadas);
-  const importeServidas = suma(servidas);
-  const importeRechazadas = suma(rechazadas);
+  const importeVivas = resumen.pendiente.importe + resumen.aceptada.importe;
+  const importePendientes = resumen.pendiente.importe;
+  const importeAceptadas = resumen.aceptada.importe;
+  const importeServidas = resumen.servida.importe;
+  const importeRechazadas = resumen.rechazada.importe + resumen.anulada.importe;
 
   return (
     <div>
@@ -153,11 +149,11 @@ export default async function PedidosPage({ searchParams }: { searchParams: Sear
         </p>
 
         <ul className="grid-kpis">
-          <Kpi etiqueta="Ofertas vivas" valor={numero(pendientes.length)} nota={eur(importeVivas)} />
-          <Kpi etiqueta="Pendientes" valor={numero(soloPendientes.length)} nota={eur(importePendientes)} />
-          <Kpi etiqueta="Aceptadas sin servir" valor={numero(aceptadas.length)} nota={eur(importeAceptadas)} />
-          <Kpi etiqueta="Servidas" valor={numero(servidas.length)} nota={eur(importeServidas)} />
-          <Kpi etiqueta="Rechazadas y anuladas" valor={numero(rechazadas.length)} nota={eur(importeRechazadas)} />
+          <Kpi etiqueta="Ofertas vivas" valor={numero(nVivas)} nota={eur(importeVivas)} />
+          <Kpi etiqueta="Pendientes" valor={numero(resumen.pendiente.n)} nota={eur(importePendientes)} />
+          <Kpi etiqueta="Aceptadas sin servir" valor={numero(resumen.aceptada.n)} nota={eur(importeAceptadas)} />
+          <Kpi etiqueta="Servidas" valor={numero(resumen.servida.n)} nota={eur(importeServidas)} />
+          <Kpi etiqueta="Rechazadas y anuladas" valor={numero(resumen.rechazada.n + resumen.anulada.n)} nota={eur(importeRechazadas)} />
         </ul>
       </div>
 
@@ -174,7 +170,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Sear
               <TablaOfertas filas={pendientesVista} esComercial={esComercial} />
             )}
             <p style={{ marginTop: 10 }}>
-              <Link href={verTodas} className="boton">Ver todas las pendientes ({pendientes.length})</Link>
+              <Link href={verTodas} className="boton">Ver todas las pendientes ({nVivas})</Link>
             </p>
           </div>
         </details>
@@ -193,7 +189,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Sear
               <TablaOfertas filas={cerradasVista} esComercial={esComercial} />
             )}
             <p style={{ marginTop: 10 }}>
-              <Link href={verTodas} className="boton">Ver todas las cerradas ({cerradas.length})</Link>
+              <Link href={verTodas} className="boton">Ver todas las cerradas ({nCerradas})</Link>
             </p>
           </div>
         </details>
