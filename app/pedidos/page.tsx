@@ -6,7 +6,7 @@ import SelectorClienteUrl from '@/components/SelectorClienteUrl';
 import ChipsEmpresa from '@/components/ChipsEmpresa';
 import type { SearchParams } from '@/lib/datos/filtros';
 import { EMPRESAS_COMERCIAL, etiquetaEmpresaComercial } from '@/lib/empresas';
-import { getOfertas, esOfertaPendiente, type OfertaFila } from '@/lib/datos/ofertas';
+import { getOfertas, estadoOferta, type OfertaFila } from '@/lib/datos/ofertas';
 import { eur, fecha, numero } from '@/lib/formato';
 import Kpi from '@/components/Kpi';
 import ObservacionPedido from '@/components/ObservacionPedido';
@@ -34,6 +34,19 @@ function Lineas({ lineas }: { lineas: PedidoOperativo['lineas'] }) {
 
 function Vacio({ children }: { children: string }) {
   return <p style={{ color: 'var(--muted)' }}>{children}</p>;
+}
+
+const COLOR_ESTADO: Record<string, string> = {
+  ok: 'var(--verde, #2e7d32)',
+  aviso: 'var(--naranja, #b26a00)',
+  critico: 'var(--rojo, #c62828)',
+  neutro: 'var(--muted)',
+};
+
+/** Etiqueta legible del estado de la oferta. */
+function EstadoOfertaBadge({ estado, situacion }: { estado: string | null; situacion: string | null }) {
+  const e = estadoOferta({ estado, situacion });
+  return <span style={{ color: COLOR_ESTADO[e.tono], fontWeight: 600, whiteSpace: 'nowrap' }}>{e.texto}</span>;
 }
 
 /** Tabla de ofertas con sus totales, reutilizada en pendientes y cerradas. */
@@ -68,7 +81,7 @@ function TablaOfertas({ filas, esComercial }: { filas: OfertaFila[]; esComercial
               <td>{o.serie ?? '—'}</td>
               <td>{o.numero ?? '—'}</td>
               <td>{o.nombreCliente ?? '—'}</td>
-              <td>{o.situacion ?? o.estado ?? '—'}</td>
+              <td><EstadoOfertaBadge estado={o.estado} situacion={o.situacion} /></td>
               <td className="td-num">{eur(o.base ?? 0)}</td>
               <td className="td-num">{eur(o.total ?? 0)}</td>
               <td className="td-num">{eur(o.totalDocumento ?? 0)}</td>
@@ -143,8 +156,19 @@ export default async function PedidosPage({ searchParams }: { searchParams: Sear
     },
   ];
 
-  const pendientes = ofertas.filas.filter(esOfertaPendiente);
-  const cerradas = ofertas.filas.filter((o) => !esOfertaPendiente(o));
+  const estado = (o: OfertaFila) => estadoOferta(o);
+  const pendientes = ofertas.filas.filter((o) => !estado(o).cerrada);
+  const cerradas = ofertas.filas.filter((o) => estado(o).cerrada);
+  const soloPendientes = pendientes.filter((o) => (o.estado ?? '').toUpperCase() !== 'AC');
+  const aceptadas = pendientes.filter((o) => (o.estado ?? '').toUpperCase() === 'AC');
+  const servidas = cerradas.filter((o) => (o.situacion ?? '').toUpperCase().includes('SERVID'));
+  const rechazadas = cerradas.filter((o) => !(o.situacion ?? '').toUpperCase().includes('SERVID'));
+  const suma = (filas: OfertaFila[]) => filas.reduce((s, o) => s + (o.total ?? 0), 0);
+  const importeVivas = suma(pendientes);
+  const importePendientes = suma(soloPendientes);
+  const importeAceptadas = suma(aceptadas);
+  const importeServidas = suma(servidas);
+  const importeRechazadas = suma(rechazadas);
 
   return (
     <div>
@@ -167,20 +191,33 @@ export default async function PedidosPage({ searchParams }: { searchParams: Sear
       <SelectorClienteUrl valor={clienteId} />
 
       <div className="card">
-        <h2>Ofertas {ANIO} pendientes</h2>
+        <h2>Ofertas {ANIO}</h2>
         <p style={{ color: 'var(--muted)', marginTop: 0, fontSize: 13 }}>
-          Presupuestos vivos del año. Pulsa «Abrir» para ver lo que pidió el cliente.
-          {esComercial ? ' Solo se muestran las tuyas.' : ''}
+          Presupuestos del año. Pulsa «Abrir» para ver lo que pidió el cliente.
+          {esComercial ? ' Se incluyen las tuyas y las de tus clientes.' : ''}
         </p>
 
-        {pendientes.length === 0 ? (
-          <p style={{ color: 'var(--muted)' }}>Sin ofertas pendientes en el ejercicio.</p>
-        ) : (
-          <TablaOfertas filas={pendientes} esComercial={esComercial} />
-        )}
+        <ul className="grid-kpis">
+          <Kpi etiqueta="Ofertas vivas" valor={numero(pendientes.length)} nota={eur(importeVivas)} />
+          <Kpi etiqueta="Pendientes" valor={numero(soloPendientes.length)} nota={eur(importePendientes)} />
+          <Kpi etiqueta="Aceptadas sin servir" valor={numero(aceptadas.length)} nota={eur(importeAceptadas)} />
+          <Kpi etiqueta="Servidas" valor={numero(servidas.length)} nota={eur(importeServidas)} />
+          <Kpi etiqueta="Rechazadas y anuladas" valor={numero(rechazadas.length)} nota={eur(importeRechazadas)} />
+        </ul>
+
+        <details open>
+          <summary style={{ cursor: 'pointer', fontSize: 16, fontWeight: 600, padding: '10px 0' }}>
+            Pendientes ({pendientes.length})
+          </summary>
+          {pendientes.length === 0 ? (
+            <p style={{ color: 'var(--muted)' }}>Sin ofertas pendientes en el ejercicio.</p>
+          ) : (
+            <TablaOfertas filas={pendientes} esComercial={esComercial} />
+          )}
+        </details>
 
         {cerradas.length > 0 ? (
-          <details style={{ marginTop: 18 }}>
+          <details style={{ marginTop: 14 }}>
             <summary style={{ cursor: 'pointer', color: 'var(--muted)', fontSize: 14, padding: '8px 0' }}>
               Servidas, cerradas y anuladas ({cerradas.length})
             </summary>
