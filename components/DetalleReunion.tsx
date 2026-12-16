@@ -54,6 +54,12 @@ export default function DetalleReunion({
   const [tipoSeguimiento, setTipoSeguimiento] = useState('reunion_seguimiento');
   const [motivo, setMotivo] = useState('');
 
+  const [editando, setEditando] = useState(false);
+  const [edAsunto, setEdAsunto] = useState(evento.asunto);
+  const [edFecha, setEdFecha] = useState(evento.fecha);
+  const [edHora, setEdHora] = useState(evento.hora ? evento.hora.slice(0, 5) : '');
+  const [edTipo, setEdTipo] = useState(evento.tipo);
+  const [edNotas, setEdNotas] = useState(evento.notas ?? '');
   const [fechaNueva, setFechaNueva] = useState(evento.fecha);
   const [plantillas, setPlantillas] = useState<{ id: string; nombre: string; puntos: string[] }[]>([]);
   const [horaNueva, setHoraNueva] = useState(evento.hora ? evento.hora.slice(0, 5) : '');
@@ -98,9 +104,8 @@ export default function DetalleReunion({
     supabase
       .from('clientes')
       .select('id, nombre')
-      .eq('empresa_id', empresaId)
       .order('nombre')
-      .limit(2000)
+      .limit(3000)
       .then(({ data }) => setClientes((data ?? []) as { id: string; nombre: string }[]));
   }, [evento.clienteId, empresaId]);
 
@@ -147,6 +152,42 @@ export default function DetalleReunion({
     router.refresh();
   }
 
+  async function guardarEdicion() {
+    if (!edAsunto.trim() || !edFecha) {
+      setError('El asunto y la fecha son obligatorios.');
+      return;
+    }
+    setError(null);
+    startTransition(async () => {
+      const { error: e } = await supabase
+        .from('agenda')
+        .update({
+          asunto: edAsunto.trim(),
+          fecha: edFecha,
+          hora: edHora || null,
+          tipo: edTipo,
+          notas: edNotas.trim() || null,
+        })
+        .eq('id', evento.id);
+      if (e) {
+        setError(e.message);
+        return;
+      }
+      if (edFecha !== evento.fecha || (edHora || null) !== (evento.hora ? evento.hora.slice(0, 5) : null)) {
+        await supabase.from('agenda_cambios').insert({
+          agenda_id: evento.id,
+          fecha_anterior: evento.fecha,
+          hora_anterior: evento.hora,
+          fecha_nueva: edFecha,
+          hora_nueva: edHora || null,
+          motivo: 'Edición de la reunión',
+        });
+      }
+      setEditando(false);
+      router.refresh();
+    });
+  }
+
   async function finalizar() {
     setError(null);
     let estado = 'realizada';
@@ -174,9 +215,10 @@ export default function DetalleReunion({
       const { data: creada, error: eCrear } = await supabase
         .from('agenda')
         .insert({
-          empresa_id: empresaId,
+          empresa_id: evento.empresaId ?? empresaId,
           comercial_id: comercialId,
           cliente_id: evento.clienteId,
+          cliente_potencial: evento.clienteId ? null : evento.clienteNombre,
           fecha: proxFecha,
           hora: proxHora || null,
           asunto: proxAsunto.trim() || `Seguimiento: ${evento.asunto}`,
@@ -191,22 +233,6 @@ export default function DetalleReunion({
       }
       nuevaReunionId = (creada as { id: string }).id;
       texto = `Requiere seguimiento · próxima reunión ${proxFecha}${proxHora ? ` ${proxHora}` : ''}`;
-    }
-
-    if (!nuevaReunionId && resultado !== 'perdida' && resultado !== 'cancelada') {
-      const dentro = new Date();
-      dentro.setDate(dentro.getDate() + 7);
-      await supabase.from('agenda').insert({
-        empresa_id: empresaId,
-        comercial_id: comercialId,
-        cliente_id: evento.clienteId,
-        fecha: dentro.toISOString().slice(0, 10),
-        asunto: `Seguimiento: ${evento.asunto}`,
-        tipo: evento.tipo,
-        estado: 'programada',
-        notas: 'Recordatorio automático 7 días después de la reunión.',
-      });
-      texto += ' · seguimiento programado a 7 días';
     }
 
     let pedidoId: string | null = null;
@@ -402,6 +428,51 @@ export default function DetalleReunion({
           <div style={{ marginTop: 14 }}>
             <div style={{ color: 'var(--muted)', fontSize: 12, marginBottom: 4 }}>Motivo de cierre</div>
             <p style={{ margin: 0 }}>{evento.motivoCierre}</p>
+          </div>
+        ) : null}
+
+        <div style={{ marginTop: 14 }}>
+          <button type="button" className="boton" onClick={() => setEditando((v) => !v)} disabled={pending}>
+            {editando ? 'Cancelar edición' : 'Editar datos'}
+          </button>
+        </div>
+
+        {editando ? (
+          <div style={{ marginTop: 12, padding: 14, background: 'var(--wash)', borderRadius: 10 }}>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+              <label className="campo-filtro">
+                Fecha *
+                <input type="date" value={edFecha} onChange={(e) => setEdFecha(e.target.value)} />
+              </label>
+              <label className="campo-filtro">
+                Hora
+                <input type="time" value={edHora} onChange={(e) => setEdHora(e.target.value)} />
+              </label>
+              <label className="campo-filtro">
+                Tipo
+                <select value={edTipo} onChange={(e) => setEdTipo(e.target.value)}>
+                  {Object.entries(TIPOS_REUNION).map(([valor, etiqueta]) => (
+                    <option key={valor} value={valor}>{etiqueta}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="campo-filtro" style={{ flex: 1, minWidth: 260 }}>
+                Asunto *
+                <input type="text" value={edAsunto} onChange={(e) => setEdAsunto(e.target.value)} />
+              </label>
+            </div>
+            <label className="campo-filtro" style={{ display: 'block', marginTop: 10 }}>
+              Notas
+              <textarea
+                value={edNotas}
+                onChange={(e) => setEdNotas(e.target.value)}
+                rows={3}
+                style={{ width: '100%', marginTop: 4 }}
+              />
+            </label>
+            <button type="button" className="boton boton-primario" onClick={guardarEdicion} disabled={pending} style={{ marginTop: 10 }}>
+              Guardar cambios
+            </button>
           </div>
         ) : null}
 
