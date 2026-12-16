@@ -47,7 +47,7 @@ export default function DetalleReunion({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [clientes, setClientes] = useState<{ id: string; nombre: string }[]>([]);
+  const [clientes, setClientes] = useState<{ id: string; nombre: string; empresaId: string }[]>([]);
   const [clienteNuevo, setClienteNuevo] = useState('');
 
   const [nota, setNota] = useState('');
@@ -55,6 +55,8 @@ export default function DetalleReunion({
   const [motivo, setMotivo] = useState('');
 
   const [editando, setEditando] = useState(false);
+  const [edClienteId, setEdClienteId] = useState(evento.clienteId ?? (evento.clienteNombre ? '__potencial__' : ''));
+  const [edNombrePotencial, setEdNombrePotencial] = useState(evento.clienteId ? '' : (evento.clienteNombre ?? ''));
   const [edAsunto, setEdAsunto] = useState(evento.asunto);
   const [edFecha, setEdFecha] = useState(evento.fecha);
   const [edHora, setEdHora] = useState(evento.hora ? evento.hora.slice(0, 5) : '');
@@ -99,15 +101,17 @@ export default function DetalleReunion({
   }
 
   useEffect(() => {
-    if (evento.clienteId) return;
     const supabase = createClient();
     supabase
       .from('clientes')
-      .select('id, nombre')
+      .select('id, nombre, empresa_id')
       .order('nombre')
       .limit(3000)
-      .then(({ data }) => setClientes((data ?? []) as { id: string; nombre: string }[]));
-  }, [evento.clienteId, empresaId]);
+      .then(({ data }) => {
+        const filas = (data ?? []) as unknown as { id: string; nombre: string; empresa_id: string }[];
+        setClientes(filas.map((c) => ({ id: c.id, nombre: c.nombre, empresaId: c.empresa_id })));
+      });
+  }, []);
 
   useEffect(() => {
     let cancelado = false;
@@ -157,7 +161,18 @@ export default function DetalleReunion({
       setError('El asunto y la fecha son obligatorios.');
       return;
     }
+    const esPotencial = edClienteId === '__potencial__';
+    if (!esPotencial && !edClienteId) {
+      setError('Elige un cliente o CLIENTE POTENCIAL.');
+      return;
+    }
+    if (esPotencial && !edNombrePotencial.trim()) {
+      setError('Escribe el nombre del cliente potencial.');
+      return;
+    }
     setError(null);
+    const cambioCliente = edClienteId !== (evento.clienteId ?? (evento.clienteNombre ? '__potencial__' : ''));
+    const clienteElegido = clientes.find((c) => c.id === edClienteId);
     startTransition(async () => {
       const { error: e } = await supabase
         .from('agenda')
@@ -167,6 +182,18 @@ export default function DetalleReunion({
           hora: edHora || null,
           tipo: edTipo,
           notas: edNotas.trim() || null,
+          cliente_id: esPotencial ? null : edClienteId,
+          cliente_potencial: esPotencial ? edNombrePotencial.trim() : null,
+          // Si cambia el cliente, la empresa y el contacto del anterior ya no valen.
+          ...(cambioCliente
+            ? {
+                empresa_id: esPotencial ? null : (clienteElegido?.empresaId ?? evento.empresaId),
+                contacto_id: null,
+                contacto_nombre: null,
+                contacto_telefono: null,
+                contacto_email: null,
+              }
+            : {}),
         })
         .eq('id', evento.id);
       if (e) {
@@ -461,6 +488,30 @@ export default function DetalleReunion({
                 <input type="text" value={edAsunto} onChange={(e) => setEdAsunto(e.target.value)} />
               </label>
             </div>
+            <div style={{ marginTop: 10, maxWidth: 420 }}>
+              <SelectorBuscable
+                etiqueta="Cliente"
+                opciones={[
+                  { id: '__potencial__', nombre: 'CLIENTE POTENCIAL' },
+                  ...clientes.map((c) => ({ id: c.id, nombre: c.nombre })),
+                ]}
+                valor={edClienteId}
+                onChange={(id) => setEdClienteId(id ?? '')}
+                textoTodos="—"
+                placeholder="Buscar cliente…"
+              />
+            </div>
+            {edClienteId === '__potencial__' ? (
+              <label className="campo-filtro" style={{ display: 'block', marginTop: 8, maxWidth: 420 }}>
+                Nombre del cliente potencial *
+                <input
+                  type="text"
+                  value={edNombrePotencial}
+                  onChange={(e) => setEdNombrePotencial(e.target.value)}
+                  style={{ width: '100%', marginTop: 4 }}
+                />
+              </label>
+            ) : null}
             <label className="campo-filtro" style={{ display: 'block', marginTop: 10 }}>
               Notas
               <textarea
