@@ -10,6 +10,7 @@ const ICONO: Record<EventoSeguimiento['tipo'], string> = {
   cambio: '🔁',
   alta: '•',
   interaccion: '📞',
+  seguimiento: '📝',
 };
 
 /** Icono según el subtipo de la interacción importada. */
@@ -198,6 +199,15 @@ export default function PanelSeguimiento({
                   </>
                 ) : null}
                 {e.tipo === 'alta' ? e.texto : null}
+                {e.tipo === 'seguimiento' ? (
+                  <>
+                    {e.texto}
+                    {e.motivo ? <span style={{ color: 'var(--muted)' }}> · {e.motivo}</span> : null}
+                    {e.reunion ? (
+                      <div style={{ color: 'var(--muted)', fontSize: 12 }}>Reunión: {e.reunion}</div>
+                    ) : null}
+                  </>
+                ) : null}
                 {e.tipo === 'interaccion' ? (
                   <>
                     <strong>{e.titulo ?? (e.subtipo === 'llamada' ? 'Llamada' : 'Interacción')}</strong>

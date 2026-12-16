@@ -6,6 +6,15 @@ export type EventoSeguimiento =
   | { tipo: 'cambio'; id: string; fecha: string; texto: string; motivo: string | null }
   | { tipo: 'alta'; id: string; fecha: string; texto: string }
   | {
+      tipo: 'seguimiento';
+      id: string;
+      fecha: string;
+      texto: string;
+      subtipo: string;
+      motivo: string | null;
+      reunion: string | null;
+    }
+  | {
       tipo: 'interaccion';
       id: string;
       fecha: string;
@@ -79,6 +88,17 @@ export async function getSeguimientoCliente(clienteId: string): Promise<{
         .limit(30)
     : { data: [] as { id: string; agenda_id: string; fecha_anterior: string | null; fecha_nueva: string | null; motivo: string | null; created_at: string }[] };
 
+  const seguimientoRes = idsReunion.length
+    ? await supabase
+        .from('agenda_notas')
+        .select('id, agenda_id, texto, tipo, motivo, created_at')
+        .in('agenda_id', idsReunion)
+        .order('created_at', { ascending: false })
+        .limit(200)
+    : { data: [] as { id: string; agenda_id: string; texto: string; tipo: string; motivo: string | null; created_at: string }[] };
+
+  const asuntoPorReunion = new Map(reuniones.map((r) => [r.id, r.asunto]));
+
   const interacciones = (interaccionesRes.data ?? []) as {
     id: string;
     tipo: string;
@@ -102,6 +122,22 @@ export async function getSeguimientoCliente(clienteId: string): Promise<{
       resultado: i.resultado,
       duracionMin: i.duracion_min,
       origen: i.origen,
+    })),
+    ...((seguimientoRes.data ?? []) as {
+      id: string;
+      agenda_id: string;
+      texto: string;
+      tipo: string;
+      motivo: string | null;
+      created_at: string;
+    }[]).map((n) => ({
+      tipo: 'seguimiento' as const,
+      id: n.id,
+      fecha: n.created_at,
+      texto: n.texto,
+      subtipo: n.tipo,
+      motivo: n.motivo,
+      reunion: asuntoPorReunion.get(n.agenda_id) ?? null,
     })),
     ...reuniones.map((r) => ({
       tipo: 'reunion' as const,
